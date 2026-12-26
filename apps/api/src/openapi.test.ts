@@ -17,6 +17,11 @@ describe('API documentation', () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/api/health',
       '/api/ready',
+      '/api/v1/auth/login',
+      '/api/v1/auth/logout',
+      '/api/v1/auth/me',
+      '/api/v1/auth/refresh',
+      '/api/v1/auth/register-org',
       '/api/v1/system/metadata/{key}',
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(

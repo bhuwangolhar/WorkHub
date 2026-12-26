@@ -35,6 +35,12 @@ export const envSchema = z
     DATABASE_DIRECT_URL: postgresUrl.optional(),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(5),
     RUN_MIGRATIONS_ON_BOOT: booleanFlag,
+    JWT_ACCESS_SECRET: z
+      .string({ error: 'is required (at least 32 characters)' })
+      .min(32, 'must be at least 32 characters'),
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(900),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(10),
   })
   .transform((env) => ({
     ...env,

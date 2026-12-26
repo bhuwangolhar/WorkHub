@@ -14,6 +14,8 @@ async function countRows() {
     select (select count(*)::int from organizations) as organizations,
            (select count(*)::int from roles) as roles,
            (select count(*)::int from role_permissions) as permissions,
+           (select count(*)::int from users) as users,
+           (select count(*)::int from org_members) as members,
            (select count(*)::int from app_metadata) as metadata`);
   return rows[0] as Record<string, number>;
 }
@@ -41,7 +43,7 @@ describe('seedDatabase', () => {
     await seedDatabase(database.db);
 
     expect(await countRows()).toEqual(first);
-    expect(first).toMatchObject({ organizations: 2, roles: 8, metadata: 1 });
+    expect(first).toMatchObject({ organizations: 2, roles: 8, users: 8, members: 8, metadata: 1 });
     expect(first.permissions).toBeGreaterThan(2 * PERMISSIONS.length);
   });
 });

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { DbExecutor } from '../../common/unit-of-work';
 import { organizations } from './organization.schema';
 
@@ -8,6 +8,28 @@ export function createOrganizationRepository(db: DbExecutor) {
   return {
     async findBySlug(slug: string): Promise<OrganizationRow | undefined> {
       const rows = await db.select().from(organizations).where(eq(organizations.slug, slug));
+      return rows[0];
+    },
+
+    async findByIds(ids: readonly string[]): Promise<OrganizationRow[]> {
+      if (ids.length === 0) return [];
+      return db
+        .select()
+        .from(organizations)
+        .where(inArray(organizations.id, [...ids]));
+    },
+
+    /** Returns undefined when the slug is already taken. */
+    async createIfSlugFree(input: {
+      name: string;
+      slug: string;
+      createdByUserId: string;
+    }): Promise<OrganizationRow | undefined> {
+      const rows = await db
+        .insert(organizations)
+        .values(input)
+        .onConflictDoNothing({ target: organizations.slug })
+        .returning();
       return rows[0];
     },
 

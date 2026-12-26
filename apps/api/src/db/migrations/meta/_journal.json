@@ -36,6 +36,13 @@
       "when": 1798177014737,
       "tag": "0004_identity_updated_at_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798257265132,
+      "tag": "0005_refresh_tokens",
+      "breakpoints": true
     }
   ]
 }

@@ -61,6 +61,21 @@ $meta = Get-Page "$WebUrl/api/v1/system/metadata/seed.version"
 Assert-That ($meta -and $meta.Content -match '"value":"1"') 'seeded value is served'
 Assert-That ((Get-StatusCode "$WebUrl/api/nope") -eq 404) 'unknown API paths reach the API, not the SPA'
 
+$authHeaders = @{ 'X-Requested-With' = 'smoke' }
+$credentials = @{ email = 'owner@acme.example'; password = 'workhub-demo-2026' } | ConvertTo-Json
+try {
+  $login = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$WebUrl/api/v1/auth/login" -Headers $authHeaders -ContentType 'application/json' -Body $credentials -SessionVariable web
+} catch { $login = $null }
+Assert-That ($login -and $login.StatusCode -eq 200) 'demo owner can sign in'
+try {
+  $refreshed = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$WebUrl/api/v1/auth/refresh" -Headers $authHeaders -WebSession $web
+} catch { $refreshed = $null }
+Assert-That ($refreshed -and $refreshed.StatusCode -eq 200) 'the refresh cookie works through the rewrite'
+try {
+  $logout = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$WebUrl/api/v1/auth/logout" -Headers $authHeaders -WebSession $web
+} catch { $logout = $null }
+Assert-That ($logout -and $logout.StatusCode -eq 204) 'logout succeeds'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

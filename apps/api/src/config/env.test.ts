@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { EnvValidationError, parseEnv } from './env';
 
 const DATABASE_URL = 'postgresql://user:pw@localhost:5432/app';
-const parse = (extra: NodeJS.ProcessEnv = {}) => parseEnv({ DATABASE_URL, ...extra });
+const JWT_ACCESS_SECRET = 'a'.repeat(32);
+const parse = (extra: NodeJS.ProcessEnv = {}) =>
+  parseEnv({ DATABASE_URL, JWT_ACCESS_SECRET, ...extra });
 
 describe('parseEnv', () => {
   it('applies defaults when only DATABASE_URL is set', () => {
@@ -16,6 +18,10 @@ describe('parseEnv', () => {
       DATABASE_DIRECT_URL: DATABASE_URL,
       DB_POOL_MAX: 5,
       RUN_MIGRATIONS_ON_BOOT: false,
+      JWT_ACCESS_SECRET,
+      ACCESS_TOKEN_TTL_SECONDS: 900,
+      REFRESH_TOKEN_TTL_DAYS: 30,
+      AUTH_RATE_LIMIT_MAX: 10,
     });
   });
 
@@ -70,5 +76,21 @@ describe('parseEnv', () => {
 
   it('limits the pool size', () => {
     expect(() => parse({ DB_POOL_MAX: '11' })).toThrow(/DB_POOL_MAX/);
+  });
+
+  it('requires a long signing secret and never echoes it', () => {
+    expect(() => parseEnv({ DATABASE_URL })).toThrow(/JWT_ACCESS_SECRET/);
+    let message = '';
+    try {
+      parse({ JWT_ACCESS_SECRET: 'too-short-secret' });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain('at least 32');
+    expect(message).not.toContain('too-short-secret');
+  });
+
+  it('caps the access token lifetime at 15 minutes', () => {
+    expect(() => parse({ ACCESS_TOKEN_TTL_SECONDS: '901' })).toThrow(/ACCESS_TOKEN_TTL_SECONDS/);
   });
 });
