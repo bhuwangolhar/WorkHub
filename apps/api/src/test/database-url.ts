@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ENV_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.env');
+const ENV_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../.env');
 
 export function getTestDatabaseUrl(): string {
   if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
