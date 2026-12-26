@@ -98,6 +98,53 @@ $meta = (Invoke-WebRequest -UseBasicParsing -Uri "$WebUrl/api/v1/system/metadata
 Assert-That ($meta.value -eq '1') 'typed example endpoint returns the seeded value'
 Assert-That ((Get-StatusCode "$WebUrl/api/v1/system/metadata/nope") -eq 400) 'invalid params are rejected with 400'
 
+# --- Auth ---
+function Invoke-Auth {
+  param([string]$Path, [string]$Method = 'Post', [hashtable]$Body, [string]$Cookie, [string]$Token)
+  $headers = @{ 'X-Requested-With' = 'smoke' }
+  if ($Token) { $headers['Authorization'] = "Bearer $Token" }
+  $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+  if ($Cookie) {
+    # Added by hand because .NET will not send a Secure cookie over plain http.
+    $item = New-Object System.Net.Cookie('wh_refresh', $Cookie, '/api/v1/auth')
+    $session.Cookies.Add([Uri]("$WebUrl/api/v1/auth/refresh"), $item)
+  }
+  $request = @{
+    Uri = "$WebUrl/api/v1/auth/$Path"; Method = $Method; Headers = $headers
+    WebSession = $session; UseBasicParsing = $true
+  }
+  if ($Body) {
+    $request['Body'] = ($Body | ConvertTo-Json)
+    $request['ContentType'] = 'application/json'
+  }
+  try {
+    $response = Invoke-WebRequest @request
+    $newCookie = [regex]::Match([string]$response.Headers['Set-Cookie'], 'wh_refresh=([^;,]*)').Groups[1].Value
+    $data = if ($response.Content) { $response.Content | ConvertFrom-Json } else { $null }
+    return @{ Status = [int]$response.StatusCode; Data = $data; Cookie = $newCookie }
+  } catch {
+    $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+    return @{ Status = $status; Data = $null; Cookie = '' }
+  }
+}
+
+$login = Invoke-Auth 'login' -Body @{ email = 'owner@acme.example'; password = 'workhub-demo-2026' }
+Assert-That ($login.Status -eq 200) 'seeded demo owner can sign in'
+Assert-That ($login.Cookie.Length -ge 40) 'sign-in sets a refresh cookie'
+
+$me = Invoke-Auth 'me' -Method 'Get' -Token $login.Data.accessToken
+Assert-That ($me.Data.memberships[0].orgSlug -eq 'acme') 'me returns the Acme membership'
+
+$rotated = Invoke-Auth 'refresh' -Cookie $login.Cookie
+Assert-That ($rotated.Status -eq 200 -and $rotated.Cookie -ne $login.Cookie) 'refresh rotates the cookie'
+Assert-That ((Invoke-Auth 'refresh' -Cookie $login.Cookie).Status -eq 401) 'the old refresh cookie is rejected'
+
+Assert-That ((Invoke-Auth 'logout' -Cookie $rotated.Cookie).Status -eq 204) 'logout succeeds'
+Assert-That ((Invoke-Auth 'refresh' -Cookie $rotated.Cookie).Status -eq 401) 'logout revokes the session'
+
+$wrong = Invoke-Auth 'login' -Body @{ email = 'owner@acme.example'; password = 'wrong-password' }
+Assert-That ($wrong.Status -eq 401) 'a wrong password is rejected'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

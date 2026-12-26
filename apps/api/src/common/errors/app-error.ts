@@ -46,3 +46,51 @@ export class ValidationError extends AppError {
     this.name = 'ValidationError';
   }
 }
+
+export class UnauthorizedError extends AppError {
+  constructor(message = 'Authentication is required') {
+    super({ statusCode: 401, code: ERROR_CODES.UNAUTHORIZED, message });
+    this.name = 'UnauthorizedError';
+  }
+}
+
+export class InvalidCredentialsError extends AppError {
+  constructor() {
+    // One message for unknown email, wrong password and disabled account.
+    super({
+      statusCode: 401,
+      code: ERROR_CODES.INVALID_CREDENTIALS,
+      message: 'Invalid email or password',
+    });
+    this.name = 'InvalidCredentialsError';
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(message = 'You are not allowed to do this') {
+    super({ statusCode: 403, code: ERROR_CODES.FORBIDDEN, message });
+    this.name = 'ForbiddenError';
+  }
+}
+
+export class EmailTakenError extends AppError {
+  constructor() {
+    super({
+      statusCode: 409,
+      code: ERROR_CODES.EMAIL_TAKEN,
+      message: 'An account with this email already exists',
+    });
+    this.name = 'EmailTakenError';
+  }
+}
+
+export class RateLimitedError extends AppError {
+  constructor() {
+    super({
+      statusCode: 429,
+      code: ERROR_CODES.RATE_LIMITED,
+      message: 'Too many attempts, try again later',
+    });
+    this.name = 'RateLimitedError';
+  }
+}

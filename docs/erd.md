@@ -1,9 +1,10 @@
-# Data model (v1, Step 9)
+# Data model (Steps 9-10)
 
 ```mermaid
 erDiagram
   users ||--o{ org_members : "has memberships"
   users |o--o{ organizations : "created"
+  users ||--o{ refresh_tokens : "signs in with"
   organizations ||--o{ roles : "defines"
   organizations ||--o{ org_members : "has"
   roles ||--o{ role_permissions : "grants"
@@ -60,6 +61,7 @@ erDiagram
 | roles            | Tenant                                  | `org_id`      |
 | role_permissions | Tenant                                  | `org_id`      |
 | org_members      | Tenant                                  | `org_id`      |
+| refresh_tokens   | Global: belongs to a user               | none          |
 
 **Row-Level Security is not enabled yet.** Until Step 12, isolation depends on queries filtering by `org_id`, and no API route exposes these tables.
 
@@ -74,8 +76,9 @@ What the database already enforces: child rows reference `roles (org_id, id)`, s
 | roles            | `pk_roles`                                  | `uq_roles_org_id_name`, `uq_roles_org_id_id`                | `fk_roles_org_id` (cascade)                                                                                         | `ck_roles_name_not_blank`                                                   |
 | role_permissions | `pk_role_permissions` (role_id, permission) | none                                                        | `fk_role_permissions_org_id_role_id` (cascade)                                                                      | `ck_role_permissions_permission_format`                                     |
 | org_members      | `pk_org_members`                            | `uq_org_members_org_id_user_id`, `uq_org_members_org_id_id` | `fk_org_members_org_id` (cascade), `fk_org_members_user_id` (restrict), `fk_org_members_org_id_role_id` (no action) | `ck_org_members_status`                                                     |
+| refresh_tokens   | `pk_refresh_tokens`                         | `uq_refresh_tokens_token_hash`                              | `fk_refresh_tokens_user_id` (cascade), `fk_refresh_tokens_replaced_by_id` (set null)                                | `ck_refresh_tokens_token_hash_format`, `_expires_after_creation`            |
 
-Indexes beyond the ones those keys create: `idx_organizations_created_by_user_id`, `idx_org_members_user_id`, `idx_org_members_org_id_role_id`, `idx_role_permissions_org_id_role_id`.
+Indexes beyond the ones those keys create: `idx_organizations_created_by_user_id`, `idx_org_members_user_id`, `idx_org_members_org_id_role_id`, `idx_role_permissions_org_id_role_id`, `idx_refresh_tokens_user_id`, `idx_refresh_tokens_family_id`, `idx_refresh_tokens_replaced_by_id`.
 
 ## Roles and permissions
 

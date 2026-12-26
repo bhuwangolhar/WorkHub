@@ -54,3 +54,7 @@ npm test
 ```
 
 To change the schema, edit a `*.schema.ts` file, run `npm run db:generate`, review the SQL, then migrate. See [database conventions](docs/db-conventions.md).
+
+## Authentication
+
+Passwords are hashed with argon2id. A 15-minute access token travels in the `Authorization` header. A rotating refresh token, stored only as a hash, lives in an `HttpOnly` cookie scoped to `/api/v1/auth`. The endpoints are listed in Swagger UI at `/api/docs`.

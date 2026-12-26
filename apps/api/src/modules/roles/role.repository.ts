@@ -1,5 +1,5 @@
 import { isPermission, type Permission } from '@workhub/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { DbExecutor } from '../../common/unit-of-work';
 import { rolePermissions, roles } from './role.schema';
 
@@ -37,6 +37,16 @@ export function createRoleRepository(db: DbExecutor) {
         .insert(rolePermissions)
         .values(permissions.map((permission) => ({ orgId, roleId, permission })))
         .onConflictDoNothing();
+    },
+
+    /** Spans organizations: used to describe the signed-in user's own memberships. */
+    async findNamesByIds(ids: readonly string[]): Promise<Map<string, string>> {
+      if (ids.length === 0) return new Map();
+      const rows = await db
+        .select({ id: roles.id, name: roles.name })
+        .from(roles)
+        .where(inArray(roles.id, [...ids]));
+      return new Map(rows.map((row) => [row.id, row.name]));
     },
 
     async listByOrg(orgId: string): Promise<RoleWithPermissions[]> {

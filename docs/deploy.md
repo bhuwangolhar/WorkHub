@@ -24,6 +24,7 @@ Pull request, then CI, then squash merge to `main`. Render deploys after CI pass
 | DATABASE_DIRECT_URL    | direct string, role `neondb_owner` (secret) |
 | DB_POOL_MAX            | 5                                           |
 | RUN_MIGRATIONS_ON_BOOT | true                                        |
+| JWT_ACCESS_SECRET      | random, at least 32 characters (secret)     |
 
 Render provides `PORT`. Vercel needs no variables.
 

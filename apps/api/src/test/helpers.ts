@@ -6,10 +6,12 @@ export function buildTestEnv(overrides: Partial<Env> = {}): Env {
   const env = parseEnv({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
+    JWT_ACCESS_SECRET: 'test-only-signing-secret-0123456789abcdef',
     // Never connected to: tests that need a database use createTestDatabase().
     DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/unused_test',
   });
-  return { ...env, ...overrides };
+  // High limit so that only the rate-limit test meets it.
+  return { ...env, AUTH_RATE_LIMIT_MAX: 1000, ...overrides };
 }
 
 export function buildSilentLogger(): Logger {
