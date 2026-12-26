@@ -63,8 +63,7 @@ jobs:
 
       - name: Check migrations match the schema
         run: |
-          if compgen -G "apps/api/src/modules/**/*.schema.ts" > /dev/null; then npm run db:generate; fi
-
+          npm run db:generate
           changes="$(git status --porcelain -- apps/api/src/db/migrations)"
           if [ -n "$changes" ]; then
             echo "$changes"

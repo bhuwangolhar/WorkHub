@@ -15,6 +15,27 @@
       "when": 1797931514674,
       "tag": "0001_app_metadata_updated_at",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798176951522,
+      "tag": "0002_enable_citext",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798176975558,
+      "tag": "0003_identity_and_rbac",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798177014737,
+      "tag": "0004_identity_updated_at_triggers",
+      "breakpoints": true
     }
   ]
 }

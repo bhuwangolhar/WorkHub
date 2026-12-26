@@ -1,0 +1,24 @@
+import { eq } from 'drizzle-orm';
+import type { DbExecutor } from '../../common/unit-of-work';
+import { organizations } from './organization.schema';
+
+export type OrganizationRow = typeof organizations.$inferSelect;
+
+export function createOrganizationRepository(db: DbExecutor) {
+  return {
+    async findBySlug(slug: string): Promise<OrganizationRow | undefined> {
+      const rows = await db.select().from(organizations).where(eq(organizations.slug, slug));
+      return rows[0];
+    },
+
+    /** Creates the organization unless the slug is taken, then returns the stored row. */
+    async ensureBySlug(input: { name: string; slug: string }): Promise<OrganizationRow> {
+      await db.insert(organizations).values(input).onConflictDoNothing({
+        target: organizations.slug,
+      });
+      const row = await this.findBySlug(input.slug);
+      if (!row) throw new Error('Organization could not be created');
+      return row;
+    },
+  };
+}

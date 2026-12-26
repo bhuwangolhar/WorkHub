@@ -5,7 +5,7 @@ import { createUnitOfWork } from '../../common/unit-of-work';
 import { createTestDatabase } from '../../test/database';
 import { buildCapturingLogger } from '../../test/helpers';
 import { createSystemRepository } from './system.repository';
-import { appMetadata } from './system.schemas';
+import { appMetadata } from './system.schema';
 
 const database = createTestDatabase();
 const repository = createSystemRepository(database.db);
