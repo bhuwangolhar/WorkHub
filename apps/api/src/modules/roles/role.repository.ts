@@ -1,0 +1,67 @@
+import { isPermission, type Permission } from '@workhub/shared';
+import { and, asc, eq } from 'drizzle-orm';
+import type { DbExecutor } from '../../common/unit-of-work';
+import { rolePermissions, roles } from './role.schema';
+
+export interface RoleWithPermissions {
+  id: string;
+  name: string;
+  isSystem: boolean;
+  permissions: Permission[];
+}
+
+export function createRoleRepository(db: DbExecutor) {
+  return {
+    /** Creates a system role unless the organization already has one with this name. */
+    async ensureSystemRole(orgId: string, name: string): Promise<string> {
+      await db
+        .insert(roles)
+        .values({ orgId, name, isSystem: true })
+        .onConflictDoNothing({ target: [roles.orgId, roles.name] });
+      const rows = await db
+        .select({ id: roles.id })
+        .from(roles)
+        .where(and(eq(roles.orgId, orgId), eq(roles.name, name)));
+      const row = rows[0];
+      if (!row) throw new Error('Role could not be created');
+      return row.id;
+    },
+
+    async addPermissions(
+      orgId: string,
+      roleId: string,
+      permissions: readonly Permission[],
+    ): Promise<void> {
+      if (permissions.length === 0) return;
+      await db
+        .insert(rolePermissions)
+        .values(permissions.map((permission) => ({ orgId, roleId, permission })))
+        .onConflictDoNothing();
+    },
+
+    async listByOrg(orgId: string): Promise<RoleWithPermissions[]> {
+      const rows = await db
+        .select({
+          id: roles.id,
+          name: roles.name,
+          isSystem: roles.isSystem,
+          permission: rolePermissions.permission,
+        })
+        .from(roles)
+        .leftJoin(
+          rolePermissions,
+          and(eq(rolePermissions.orgId, roles.orgId), eq(rolePermissions.roleId, roles.id)),
+        )
+        .where(eq(roles.orgId, orgId))
+        .orderBy(asc(roles.name), asc(rolePermissions.permission));
+
+      const byId = new Map<string, RoleWithPermissions>();
+      for (const { permission, ...role } of rows) {
+        const entry = byId.get(role.id) ?? { ...role, permissions: [] };
+        if (permission && isPermission(permission)) entry.permissions.push(permission);
+        byId.set(role.id, entry);
+      }
+      return [...byId.values()];
+    },
+  };
+}
