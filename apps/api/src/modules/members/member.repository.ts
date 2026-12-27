@@ -12,6 +12,20 @@ export function createMemberRepository(db: DbExecutor) {
         .onConflictDoNothing({ target: [orgMembers.orgId, orgMembers.userId] });
     },
 
+    async findActive(orgId: string, userId: string) {
+      const rows = await db
+        .select({ id: orgMembers.id, roleId: orgMembers.roleId })
+        .from(orgMembers)
+        .where(
+          and(
+            eq(orgMembers.orgId, orgId),
+            eq(orgMembers.userId, userId),
+            eq(orgMembers.status, 'active'),
+          ),
+        );
+      return rows[0];
+    },
+
     /** A lookup made before any tenant is chosen, so it filters by user, not by organization. */
     async listActiveByUser(userId: string) {
       return db

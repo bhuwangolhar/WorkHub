@@ -6,12 +6,16 @@ import { createCors } from './common/middleware/cors';
 import { errorHandler } from './common/middleware/error-handler';
 import { createHttpLogger } from './common/middleware/http-logger';
 import { notFoundHandler } from './common/middleware/not-found';
+import { requireAuth } from './common/middleware/require-auth';
+import { createAccessTokens } from './common/auth/access-token';
 import { createDocsRouter } from './common/openapi/docs-router';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
 import { createAuthModule } from './modules/auth';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
+import { createOrganizationRouter } from './modules/organizations';
 import { createSystemModule } from './modules/system';
+import { createMyOrganizationsRouter, createTenantGuards } from './modules/tenancy';
 import { buildOpenApiDocument } from './openapi';
 
 const JSON_BODY_LIMIT = '100kb';
@@ -45,7 +49,15 @@ export function createApp({ env, logger, readinessChecks = [], db }: AppDependen
 
   app.use('/api', createDocsRouter(buildOpenApiDocument()));
   if (db) {
-    app.use('/api/v1/auth', createAuthModule({ db, env }));
+    const accessTokens = createAccessTokens({
+      secret: env.JWT_ACCESS_SECRET,
+      ttlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
+    });
+    const authenticated = requireAuth(accessTokens);
+    app.use('/api/v1/auth', createAuthModule({ db, env, accessTokens }));
+    app.use('/api/v1/me', authenticated, createMyOrganizationsRouter(db));
+    // Everything under one organization goes through the tenant guards.
+    app.use('/api/v1/orgs/:orgId', authenticated, createOrganizationRouter(createTenantGuards(db)));
     app.use('/api/v1/system', createSystemModule(db));
   }
 

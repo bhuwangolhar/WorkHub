@@ -4,5 +4,6 @@ export * from './error-codes';
 export * from './contracts/auth';
 export * from './contracts/error';
 export * from './contracts/health';
+export * from './contracts/organization';
 export * from './contracts/system';
 export * from './permissions';
