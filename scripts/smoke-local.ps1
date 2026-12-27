@@ -145,6 +145,44 @@ Assert-That ((Invoke-Auth 'refresh' -Cookie $rotated.Cookie).Status -eq 401) 'lo
 $wrong = Invoke-Auth 'login' -Body @{ email = 'owner@acme.example'; password = 'wrong-password' }
 Assert-That ($wrong.Status -eq 401) 'a wrong password is rejected'
 
+# --- Tenant access ---
+function Invoke-Api {
+  param([string]$Path, [string]$Token, [string]$Method = 'Get', [hashtable]$Body)
+  $request = @{
+    Uri = "$WebUrl/api/v1/$Path"; Method = $Method; UseBasicParsing = $true
+    Headers = @{ Authorization = "Bearer $Token" }
+  }
+  if ($Body) {
+    $request['Body'] = ($Body | ConvertTo-Json)
+    $request['ContentType'] = 'application/json'
+  }
+  try {
+    $response = Invoke-WebRequest @request
+    return @{ Status = [int]$response.StatusCode; Data = ($response.Content | ConvertFrom-Json) }
+  } catch {
+    $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+    return @{ Status = $status; Data = $null }
+  }
+}
+
+function Get-DemoToken {
+  param([string]$Email)
+  return (Invoke-Auth 'login' -Body @{ email = $Email; password = 'workhub-demo-2026' }).Data.accessToken
+}
+
+$acmeOwner = Get-DemoToken 'owner@acme.example'
+$acmeEmployee = Get-DemoToken 'employee@acme.example'
+$globexOwner = Get-DemoToken 'owner@globex.example'
+$acmeId = (Invoke-Api 'me/orgs' $acmeOwner).Data.organizations[0].orgId
+$globexId = (Invoke-Api 'me/orgs' $globexOwner).Data.organizations[0].orgId
+
+Assert-That ((Invoke-Api "orgs/$acmeId" $acmeOwner).Data.role -eq 'owner') 'owner reads their organization'
+Assert-That ((Invoke-Api "orgs/$globexId" $acmeOwner).Status -eq 404) "another tenant's organization is 404"
+$denied = Invoke-Api "orgs/$acmeId" $acmeEmployee -Method 'Patch' -Body @{ name = 'Nope' }
+Assert-That ($denied.Status -eq 403) 'an employee cannot change settings'
+$allowed = Invoke-Api "orgs/$acmeId" $acmeOwner -Method 'Patch' -Body @{ name = 'Acme Corp' }
+Assert-That ($allowed.Status -eq 200) 'the owner can change settings'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

@@ -8,9 +8,11 @@ import {
 } from '../../common/errors/app-error';
 import { createUnitOfWork, type DbExecutor } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
+import { createTenantContext } from '../../db/tenant-context';
 import { createMemberRepository } from '../members';
-import { createOrganizationRepository, createOrganizationWithUniqueSlug } from '../organizations';
-import { createDefaultRoles, createRoleRepository } from '../roles';
+import { createOrganizationWithUniqueSlug } from '../organizations';
+import { createDefaultRoles } from '../roles';
+import { listMemberships } from '../tenancy';
 import { createUserRepository, type UserRow } from '../users';
 import { hashPassword, verifyPassword } from './password';
 import { generateRefreshToken, hashRefreshToken } from './refresh-token';
@@ -36,6 +38,7 @@ const toAuthUser = (user: UserRow) => ({ id: user.id, email: user.email, fullNam
 
 export function createAuthService({ db, accessTokens, refreshTtlDays }: AuthServiceOptions) {
   const unitOfWork = createUnitOfWork(db);
+  const { withUser } = createTenantContext(db);
 
   async function issueSession(
     executor: DbExecutor,
@@ -119,25 +122,11 @@ export function createAuthService({ db, accessTokens, refreshTtlDays }: AuthServ
     },
 
     async getMe(userId: string): Promise<MeResponse> {
-      const user = await createUserRepository(db).findById(userId);
-      if (!user?.isActive) throw new UnauthorizedError();
-      const memberships = await createMemberRepository(db).listActiveByUser(userId);
-      const organizations = await createOrganizationRepository(db).findByIds(
-        memberships.map((membership) => membership.orgId),
-      );
-      const roleNames = await createRoleRepository(db).findNamesByIds(
-        memberships.map((membership) => membership.roleId),
-      );
-      const byId = new Map(organizations.map((organization) => [organization.id, organization]));
-      return {
-        user: toAuthUser(user),
-        memberships: memberships.flatMap(({ orgId, roleId }) => {
-          const organization = byId.get(orgId);
-          const role = roleNames.get(roleId);
-          if (!organization || !role) return [];
-          return [{ orgId, orgName: organization.name, orgSlug: organization.slug, role }];
-        }),
-      };
+      return withUser(userId, async (tx) => {
+        const user = await createUserRepository(tx).findById(userId);
+        if (!user?.isActive) throw new UnauthorizedError();
+        return { user: toAuthUser(user), memberships: await listMemberships(tx, userId) };
+      });
     },
   };
 }

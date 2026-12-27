@@ -1,5 +1,5 @@
 import type { Router } from 'express';
-import { createAccessTokens } from '../../common/auth/access-token';
+import type { AccessTokens } from '../../common/auth/access-token';
 import type { Env } from '../../config/env';
 import type { Database } from '../../db/client';
 import { createAuthController } from './auth.controller';
@@ -9,11 +9,13 @@ import { createAuthService } from './auth.service';
 export { registerAuthPaths } from './auth.openapi';
 export { hashPassword } from './password';
 
-export function createAuthModule({ db, env }: { db: Database; env: Env }): Router {
-  const accessTokens = createAccessTokens({
-    secret: env.JWT_ACCESS_SECRET,
-    ttlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
-  });
+export interface AuthModuleDependencies {
+  db: Database;
+  env: Env;
+  accessTokens: AccessTokens;
+}
+
+export function createAuthModule({ db, env, accessTokens }: AuthModuleDependencies): Router {
   const service = createAuthService({
     db,
     accessTokens,

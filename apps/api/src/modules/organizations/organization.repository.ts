@@ -11,6 +11,27 @@ export function createOrganizationRepository(db: DbExecutor) {
       return rows[0];
     },
 
+    async findById(id: string): Promise<OrganizationRow | undefined> {
+      const rows = await db.select().from(organizations).where(eq(organizations.id, id));
+      return rows[0];
+    },
+
+    async update(
+      id: string,
+      changes: {
+        name?: string | undefined;
+        timezone?: string | undefined;
+        workingDays?: number[] | undefined;
+      },
+    ): Promise<OrganizationRow | undefined> {
+      const rows = await db
+        .update(organizations)
+        .set(changes)
+        .where(eq(organizations.id, id))
+        .returning();
+      return rows[0];
+    },
+
     async findByIds(ids: readonly string[]): Promise<OrganizationRow[]> {
       if (ids.length === 0) return [];
       return db

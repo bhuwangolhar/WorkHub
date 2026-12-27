@@ -58,3 +58,7 @@ To change the schema, edit a `*.schema.ts` file, run `npm run db:generate`, revi
 ## Authentication
 
 Passwords are hashed with argon2id. A 15-minute access token travels in the `Authorization` header. A rotating refresh token, stored only as a hash, lives in an `HttpOnly` cookie scoped to `/api/v1/auth`. The endpoints are listed in Swagger UI at `/api/docs`.
+
+## Tenants and roles
+
+Everything that belongs to one organization lives under `/api/v1/orgs/:orgId`. The API checks the caller's membership and permissions in the database on every request. Someone who is not a member gets 404, and a member without the permission gets 403.

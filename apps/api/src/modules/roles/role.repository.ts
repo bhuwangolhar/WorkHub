@@ -1,4 +1,4 @@
-import { isPermission, type Permission } from '@workhub/shared';
+import { isPermission, toPermissionSet, type Permission } from '@workhub/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { DbExecutor } from '../../common/unit-of-work';
 import { rolePermissions, roles } from './role.schema';
@@ -47,6 +47,21 @@ export function createRoleRepository(db: DbExecutor) {
         .from(roles)
         .where(inArray(roles.id, [...ids]));
       return new Map(rows.map((row) => [row.id, row.name]));
+    },
+
+    async findWithPermissions(orgId: string, roleId: string) {
+      const rows = await db
+        .select({ name: roles.name, permission: rolePermissions.permission })
+        .from(roles)
+        .leftJoin(
+          rolePermissions,
+          and(eq(rolePermissions.orgId, roles.orgId), eq(rolePermissions.roleId, roles.id)),
+        )
+        .where(and(eq(roles.orgId, orgId), eq(roles.id, roleId)));
+      const first = rows[0];
+      if (!first) return undefined;
+      const stored = rows.flatMap((row) => (row.permission ? [row.permission] : []));
+      return { name: first.name, permissions: toPermissionSet(stored) };
     },
 
     async listByOrg(orgId: string): Promise<RoleWithPermissions[]> {
