@@ -17,10 +17,26 @@ async function withAdminClient(url: string, work: (client: Client, name: string)
   }
 }
 
-export async function ensureDatabase(url: string): Promise<void> {
+/** Creates the two database roles if this server doesn't have them yet (as in CI). */
+export async function ensureRoles(url: string): Promise<void> {
+  await withAdminClient(url, async (client) => {
+    await client.query(`do $$ begin
+      if not exists (select 1 from pg_roles where rolname = 'workhub_owner') then
+        create role workhub_owner nologin;
+      end if;
+      if not exists (select 1 from pg_roles where rolname = 'workhub_app') then
+        create role workhub_app nologin nobypassrls;
+      end if;
+    end $$`);
+  });
+}
+
+export async function ensureDatabase(url: string, owner?: 'workhub_owner'): Promise<void> {
   await withAdminClient(url, async (client, name) => {
     const existing = await client.query('select 1 from pg_database where datname = $1', [name]);
-    if (existing.rowCount === 0) await client.query(`create database "${name}"`);
+    if (existing.rowCount === 0) {
+      await client.query(`create database "${name}"${owner ? ` owner ${owner}` : ''}`);
+    }
   });
 }
 

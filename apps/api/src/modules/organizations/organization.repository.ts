@@ -42,6 +42,7 @@ export function createOrganizationRepository(db: DbExecutor) {
 
     /** Returns undefined when the slug is already taken. */
     async createIfSlugFree(input: {
+      id: string;
       name: string;
       slug: string;
       createdByUserId: string;
@@ -52,16 +53,6 @@ export function createOrganizationRepository(db: DbExecutor) {
         .onConflictDoNothing({ target: organizations.slug })
         .returning();
       return rows[0];
-    },
-
-    /** Creates the organization unless the slug is taken, then returns the stored row. */
-    async ensureBySlug(input: { name: string; slug: string }): Promise<OrganizationRow> {
-      await db.insert(organizations).values(input).onConflictDoNothing({
-        target: organizations.slug,
-      });
-      const row = await this.findBySlug(input.slug);
-      if (!row) throw new Error('Organization could not be created');
-      return row;
     },
   };
 }

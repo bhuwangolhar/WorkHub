@@ -21,3 +21,10 @@ export function withDatabaseName(url: string, name: string): string {
   next.pathname = `/${name}`;
   return next.toString();
 }
+
+/** The same superuser connection, acting as another role from its first statement. */
+export function asRole(url: string, role: 'workhub_owner' | 'workhub_app'): string {
+  const next = new URL(url);
+  next.searchParams.set('options', `-c role=${role}`);
+  return next.toString();
+}

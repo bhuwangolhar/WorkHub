@@ -6,6 +6,7 @@ import { loadEnvOrExit } from './config/load-env';
 import { createDb, createPool } from './db/client';
 import { createDatabaseReadinessCheck } from './db/readiness';
 import { runMigrations } from './db/run-migrations';
+import { findRuntimeRoleProblem } from './db/runtime-role';
 
 const env = loadEnvOrExit();
 const logger = createLogger(env);
@@ -21,6 +22,18 @@ if (env.RUN_MIGRATIONS_ON_BOOT) {
 }
 
 const pool = createPool({ connectionString: env.DATABASE_URL, max: env.DB_POOL_MAX, logger });
+// Row-Level Security does nothing for a superuser or BYPASSRLS role, so refuse to run as one.
+try {
+  const problem = await findRuntimeRoleProblem(pool);
+  if (problem) {
+    logger.fatal({ problem }, 'Unsafe database role in DATABASE_URL');
+    process.exit(1);
+  }
+} catch (err) {
+  // An unreachable database is reported by /api/ready; it is not a reason to stop.
+  logger.warn({ err: toLogSafeError(err) }, 'Could not check the database role');
+}
+
 const app = createApp({
   env,
   logger,

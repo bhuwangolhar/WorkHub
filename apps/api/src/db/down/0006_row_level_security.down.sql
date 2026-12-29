@@ -1,0 +1,21 @@
+-- Apply down files newest first, by hand. Removes tenant isolation.
+BEGIN;
+DROP POLICY IF EXISTS member_lookup ON organizations;
+DROP POLICY IF EXISTS member_lookup ON roles;
+DROP POLICY IF EXISTS own_memberships ON org_members;
+DROP POLICY IF EXISTS tenant_isolation ON organizations;
+ALTER TABLE organizations NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE organizations DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON roles;
+ALTER TABLE roles NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE roles DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON role_permissions;
+ALTER TABLE role_permissions NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE role_permissions DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON org_members;
+ALTER TABLE org_members NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE org_members DISABLE ROW LEVEL SECURITY;
+DROP FUNCTION IF EXISTS app_current_org_id();
+DROP FUNCTION IF EXISTS app_current_user_id();
+DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations);
+COMMIT;

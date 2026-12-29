@@ -3,6 +3,9 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createOrganizationRepository } from '../../modules/organizations';
 import { createRoleRepository } from '../../modules/roles';
 import { createTestDatabase } from '../../test/database';
+import { asRole, getTestDatabaseUrl } from '../../test/database-url';
+import { buildSilentLogger } from '../../test/helpers';
+import { createDb, createPool } from '../client';
 import { DEMO_ORGANIZATIONS, seedDatabase } from './seed-database';
 
 const database = createTestDatabase();
@@ -21,8 +24,22 @@ async function countRows() {
 }
 
 describe('seedDatabase', () => {
+  it('runs on a single connection, as the seed command does', async () => {
+    const pool = createPool({
+      connectionString: asRole(getTestDatabaseUrl(), 'workhub_app'),
+      max: 1,
+      logger: buildSilentLogger(),
+    });
+    try {
+      await seedDatabase(createDb(pool));
+    } finally {
+      await pool.end();
+    }
+    expect(await countRows()).toMatchObject({ organizations: 2, members: 8 });
+  });
+
   it('creates two organizations with their default roles and permissions', async () => {
-    await seedDatabase(database.db);
+    await seedDatabase(database.appDb);
 
     for (const { slug } of DEMO_ORGANIZATIONS) {
       const organization = await createOrganizationRepository(database.db).findBySlug(slug);
@@ -38,9 +55,9 @@ describe('seedDatabase', () => {
   });
 
   it('is idempotent', async () => {
-    await seedDatabase(database.db);
+    await seedDatabase(database.appDb);
     const first = await countRows();
-    await seedDatabase(database.db);
+    await seedDatabase(database.appDb);
 
     expect(await countRows()).toEqual(first);
     expect(first).toMatchObject({ organizations: 2, roles: 8, users: 8, members: 8, metadata: 1 });

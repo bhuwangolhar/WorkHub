@@ -16,7 +16,7 @@ function buildApp(overrides: Partial<Env> = {}) {
   return createApp({
     env: buildTestEnv(overrides),
     logger: buildSilentLogger(),
-    db: database.db,
+    db: database.appDb,
   });
 }
 

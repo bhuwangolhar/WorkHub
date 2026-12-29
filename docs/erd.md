@@ -1,4 +1,4 @@
-# Data model (Steps 9-10)
+# Data model (Steps 9-12)
 
 ```mermaid
 erDiagram
@@ -63,9 +63,9 @@ erDiagram
 | org_members      | Tenant                                  | `org_id`      |
 | refresh_tokens   | Global: belongs to a user               | none          |
 
-**Row-Level Security is not enabled yet.** Until Step 12, isolation depends on queries filtering by `org_id`, and no API route exposes these tables.
+Row-Level Security is enabled and forced on every tenant table (see [ADR-001](decisions/ADR-001-tenant-isolation.md)).
 
-What the database already enforces: child rows reference `roles (org_id, id)`, so a member or a permission cannot point at another organization's role. These composite keys were planned for Step 12 and are in place early.
+What the database already enforces: child rows reference `roles (org_id, id)`, so a member or a permission cannot point at another organization's role.
 
 ## Constraints
 

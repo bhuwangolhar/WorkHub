@@ -6,7 +6,7 @@ import { createTestDatabase } from '../../test/database';
 import { buildSilentLogger, buildTestEnv } from '../../test/helpers';
 
 const database = createTestDatabase();
-const app = createApp({ env: buildTestEnv(), logger: buildSilentLogger(), db: database.db });
+const app = createApp({ env: buildTestEnv(), logger: buildSilentLogger(), db: database.appDb });
 const URL_PATH = '/api/v1/system/metadata/seed.version';
 
 beforeEach(() => database.reset());
@@ -14,13 +14,13 @@ afterAll(() => database.close());
 
 describe('GET /api/v1/system/metadata/:key', () => {
   it('returns the seeded value without timestamps by default', async () => {
-    await seedDatabase(database.db);
+    await seedDatabase(database.appDb);
     const res = await request(app).get(URL_PATH).expect(200);
     expect(res.body).toEqual({ key: 'seed.version', value: '1' });
   });
 
   it('includes updatedAt on request', async () => {
-    await seedDatabase(database.db);
+    await seedDatabase(database.appDb);
     const res = await request(app).get(`${URL_PATH}?includeUpdatedAt=true`).expect(200);
     expect((res.body as { updatedAt: string }).updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
   });
