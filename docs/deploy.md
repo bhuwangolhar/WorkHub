@@ -57,3 +57,9 @@ Render provides `PORT`. Vercel needs no variables.
 - Requests sent straight to the API domain have one proxy hop fewer, so their client IP can be spoofed.
 - Vercel preview deployments proxy `/api` to the production API.
 - No load testing against hosted services.
+
+## Database roles
+
+The API must connect as `workhub_app` (`DATABASE_URL`) and migrations as the owner (`DATABASE_DIRECT_URL`). The API exits at boot if its role could bypass Row-Level Security.
+
+Rolling the API back to a version from before Step 12 also needs `0006_row_level_security.down.sql`, because older code can't register organizations under Row-Level Security.

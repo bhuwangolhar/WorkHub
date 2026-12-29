@@ -1,0 +1,175 @@
+import { sql, type SQL } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createOrganizationRepository } from '../modules/organizations';
+import { createRoleRepository } from '../modules/roles';
+import { createTestDatabase } from '../test/database';
+import { findRuntimeRoleProblem } from './runtime-role';
+import { demoEmail, seedDatabase } from './seeds/seed-database';
+import { createTenantContext } from './tenant-context';
+
+const database = createTestDatabase();
+const { withTenant, withUser } = createTenantContext(database.appDb);
+
+/** Every table that holds tenant data. A later step that adds one must add it here. */
+const TENANT_TABLES = [
+  { table: 'organizations', column: 'id' },
+  { table: 'roles', column: 'org_id' },
+  { table: 'role_permissions', column: 'org_id' },
+  { table: 'org_members', column: 'org_id' },
+] as const;
+
+interface Tenant {
+  orgId: string;
+  ownerId: string;
+  roleId: string;
+}
+let acme: Tenant;
+let globex: Tenant;
+
+async function loadTenant(slug: string): Promise<Tenant> {
+  const { rows } = await database.pool.query<Tenant>(
+    `select o.id as "orgId", u.id as "ownerId", r.id as "roleId"
+     from organizations o
+     join roles r on r.org_id = o.id and r.name = 'employee'
+     join users u on u.email = $2
+     where o.slug = $1`,
+    [slug, demoEmail('owner', slug)],
+  );
+  if (!rows[0]) throw new Error(`No demo tenant ${slug}`);
+  return rows[0];
+}
+
+beforeAll(async () => {
+  await database.reset();
+  await seedDatabase(database.appDb);
+  acme = await loadTenant('acme');
+  globex = await loadTenant('globex');
+});
+afterAll(() => database.close());
+
+const inAcme = <T>(work: Parameters<typeof withTenant<T>>[1]) =>
+  withTenant({ orgId: acme.orgId, userId: acme.ownerId }, work);
+
+async function orgIdsIn(table: string, column: string): Promise<string[]> {
+  return inAcme(async (tx) => {
+    const { rows } = await tx.execute(
+      sql`select ${sql.identifier(column)} as org_id from ${sql.identifier(table)}`,
+    );
+    return rows.map((row) => row.org_id as string);
+  });
+}
+
+const insertInto: Record<(typeof TENANT_TABLES)[number]['table'], () => SQL> = {
+  organizations: () => sql`insert into organizations (name, slug) values ('Intruder', 'intruder')`,
+  roles: () => sql`insert into roles (org_id, name) values (${globex.orgId}, 'intruder')`,
+  role_permissions: () =>
+    sql`insert into role_permissions (org_id, role_id, permission)
+        values (${globex.orgId}, ${globex.roleId}, 'org:delete')`,
+  org_members: () =>
+    sql`insert into org_members (org_id, user_id, role_id)
+        values (${globex.orgId}, ${acme.ownerId}, ${globex.roleId})`,
+};
+
+const rlsViolation = { cause: { code: '42501' } };
+
+describe('runtime role', () => {
+  it('is held back by Row-Level Security', async () => {
+    await expect(findRuntimeRoleProblem(database.appPool)).resolves.toBeNull();
+    await expect(findRuntimeRoleProblem(database.pool)).resolves.toMatch(/superuser/);
+  });
+});
+
+describe('every tenant table', () => {
+  it('is listed here', async () => {
+    const { rows } = await database.pool.query<{ table_name: string }>(
+      `select table_name from information_schema.columns
+       where table_schema = 'public' and column_name = 'org_id'`,
+    );
+    const withOrgId = rows.map((row) => row.table_name);
+    expect([...withOrgId, 'organizations'].sort()).toEqual(
+      TENANT_TABLES.map(({ table }) => table).sort(),
+    );
+  });
+
+  describe.each(TENANT_TABLES)('$table', ({ table, column }) => {
+    it('has Row-Level Security enabled and forced', async () => {
+      const { rows } = await database.pool.query(
+        'select relrowsecurity, relforcerowsecurity from pg_class where oid = $1::regclass',
+        [table],
+      );
+      expect(rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+    });
+
+    it('shows only the current organization, without any WHERE clause', async () => {
+      const ids = await orgIdsIn(table, column);
+      expect(ids.length).toBeGreaterThan(0);
+      expect(new Set(ids)).toEqual(new Set([acme.orgId]));
+    });
+
+    it('shows nothing without a context', async () => {
+      const { rows } = await database.appDb.execute(sql`select 1 from ${sql.identifier(table)}`);
+      expect(rows).toEqual([]);
+    });
+
+    it("refuses to insert another organization's row", async () => {
+      await expect(inAcme((tx) => tx.execute(insertInto[table]()))).rejects.toMatchObject(
+        rlsViolation,
+      );
+    });
+
+    it("cannot update or delete another organization's rows", async () => {
+      const target = sql`${sql.identifier(table)} where ${sql.identifier(column)} = ${globex.orgId}`;
+      const assignment = sql`${sql.identifier(column)} = ${sql.identifier(column)}`;
+
+      const updated = await inAcme((tx) =>
+        tx.execute(
+          sql`update ${sql.identifier(table)} set ${assignment}
+              where ${sql.identifier(column)} = ${globex.orgId}`,
+        ),
+      );
+      const deleted = await inAcme((tx) => tx.execute(sql`delete from ${target}`));
+
+      expect([updated.rowCount, deleted.rowCount]).toEqual([0, 0]);
+    });
+  });
+});
+
+describe('repository functions that filter by id only', () => {
+  it('still cannot return another tenant', async () => {
+    const found = await inAcme(async (tx) => ({
+      organizations: await createOrganizationRepository(tx).findByIds([acme.orgId, globex.orgId]),
+      roles: await createRoleRepository(tx).findNamesByIds([acme.roleId, globex.roleId]),
+    }));
+
+    expect(found.organizations.map((organization) => organization.id)).toEqual([acme.orgId]);
+    expect([...found.roles.keys()]).toEqual([acme.roleId]);
+  });
+});
+
+describe('an account that belongs to both organizations', () => {
+  beforeAll(async () => {
+    await database.pool.query(
+      'insert into org_members (org_id, user_id, role_id) values ($1, $2, $3)',
+      [globex.orgId, acme.ownerId, globex.roleId],
+    );
+  });
+
+  it('sees only the organization it is working in', async () => {
+    for (const { table, column } of TENANT_TABLES) {
+      expect(new Set(await orgIdsIn(table, column))).toEqual(new Set([acme.orgId]));
+    }
+  });
+
+  it('can list both while none is chosen, but cannot write', async () => {
+    const visible = await withUser(acme.ownerId, async (tx) => {
+      const { rows } = await tx.execute(sql`select id from organizations`);
+      return rows.map((row) => row.id as string);
+    });
+    expect(new Set(visible)).toEqual(new Set([acme.orgId, globex.orgId]));
+
+    const updated = await withUser(acme.ownerId, (tx) =>
+      tx.execute(sql`update organizations set name = 'Changed'`),
+    );
+    expect(updated.rowCount).toBe(0);
+  });
+});

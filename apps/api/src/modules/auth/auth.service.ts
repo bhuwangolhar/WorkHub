@@ -8,7 +8,7 @@ import {
 } from '../../common/errors/app-error';
 import { createUnitOfWork, type DbExecutor } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
-import { createTenantContext } from '../../db/tenant-context';
+import { createTenantContext, setTenantContext } from '../../db/tenant-context';
 import { createMemberRepository } from '../members';
 import { createOrganizationWithUniqueSlug } from '../organizations';
 import { createDefaultRoles } from '../roles';
@@ -79,7 +79,11 @@ export function createAuthService({ db, accessTokens, refreshTtlDays }: AuthServ
           passwordHash,
         });
         if (!user) throw new EmailTakenError();
+        // The new tenant's id is chosen here, so that its rows pass the policies' WITH CHECK.
+        const orgId = randomUUID();
+        await setTenantContext(tx, { orgId, userId: user.id });
         const organization = await createOrganizationWithUniqueSlug(tx, {
+          id: orgId,
           name: input.organizationName,
           createdByUserId: user.id,
         });

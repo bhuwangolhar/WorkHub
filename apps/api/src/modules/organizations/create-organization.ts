@@ -16,10 +16,10 @@ export function toSlug(name: string): string {
   return slug.length >= 3 ? slug : `org-${slug || 'workspace'}`;
 }
 
-/** Call inside a transaction. Adds a random suffix when the slug is taken. */
+/** Call inside a tenant transaction for `input.id`. Adds a random suffix when the slug is taken. */
 export async function createOrganizationWithUniqueSlug(
   db: DbExecutor,
-  input: { name: string; createdByUserId: string },
+  input: { id: string; name: string; createdByUserId: string },
 ): Promise<OrganizationRow> {
   const repository = createOrganizationRepository(db);
   const base = toSlug(input.name);

@@ -61,4 +61,4 @@ Passwords are hashed with argon2id. A 15-minute access token travels in the `Aut
 
 ## Tenants and roles
 
-Everything that belongs to one organization lives under `/api/v1/orgs/:orgId`. The API checks the caller's membership and permissions in the database on every request. Someone who is not a member gets 404, and a member without the permission gets 403.
+Everything that belongs to one organization lives under `/api/v1/orgs/:orgId`. The API checks the caller's membership and permissions in the database on every request. Someone who is not a member gets 404, and a member without the permission gets 403. PostgreSQL Row-Level Security enforces the same boundary underneath: see [ADR-001](docs/decisions/ADR-001-tenant-isolation.md).

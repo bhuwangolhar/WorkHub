@@ -7,6 +7,12 @@ export interface TenantIds {
   userId: string;
 }
 
+/** Sets who is asking until the current transaction ends. */
+export async function setTenantContext(tx: Transaction, { orgId, userId }: TenantIds) {
+  await tx.execute(sql`select set_config('app.current_org_id', ${orgId}, true),
+                              set_config('app.current_user_id', ${userId}, true)`);
+}
+
 /**
  * Runs work in one transaction that carries who is asking, for Row-Level Security to read.
  * `true` makes each setting local to the transaction, so it can't leak to the next pool user.
@@ -15,13 +21,9 @@ export function createTenantContext(db: Database) {
   const unitOfWork = createUnitOfWork(db);
 
   return {
-    withTenant: <T>(
-      { orgId, userId }: TenantIds,
-      work: (tx: Transaction) => Promise<T>,
-    ): Promise<T> => {
+    withTenant: <T>(ids: TenantIds, work: (tx: Transaction) => Promise<T>): Promise<T> => {
       return unitOfWork(async (tx) => {
-        await tx.execute(sql`select set_config('app.current_org_id', ${orgId}, true),
-                                    set_config('app.current_user_id', ${userId}, true)`);
+        await setTenantContext(tx, ids);
         return work(tx);
       });
     },

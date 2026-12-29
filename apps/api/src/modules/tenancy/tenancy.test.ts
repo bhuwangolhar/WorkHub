@@ -9,7 +9,7 @@ import { buildSilentLogger, buildTestEnv } from '../../test/helpers';
 
 const database = createTestDatabase();
 const env = buildTestEnv();
-const app = createApp({ env, logger: buildSilentLogger(), db: database.db });
+const app = createApp({ env, logger: buildSilentLogger(), db: database.appDb });
 const tokens = createAccessTokens({ secret: env.JWT_ACCESS_SECRET, ttlSeconds: 600 });
 
 let acme = '';
@@ -17,7 +17,7 @@ let globex = '';
 
 beforeEach(async () => {
   await database.reset();
-  await seedDatabase(database.db);
+  await seedDatabase(database.appDb);
   const { rows } = await database.pool.query<{ id: string }>(
     'select id from organizations order by slug',
   );
