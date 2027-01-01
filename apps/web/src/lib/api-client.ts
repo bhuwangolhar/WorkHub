@@ -99,7 +99,8 @@ export function createApiClient({
     }
   }
 
-  async function request<T>(path: string, options: RequestOptions<T>): Promise<T> {
+  /** Sends with the access token, refreshing once on 401. Returns only successful responses. */
+  async function authorized(path: string, options: SendOptions): Promise<Response> {
     const hooks = auth;
     const usedToken = hooks?.getAccessToken() ?? null;
     let response = await send(path, options, usedToken);
@@ -120,7 +121,11 @@ export function createApiClient({
     }
 
     if (!response.ok) throw await toApiError(response);
+    return response;
+  }
 
+  async function request<T>(path: string, options: RequestOptions<T>): Promise<T> {
+    const response = await authorized(path, options);
     const data: unknown =
       response.status === 204 ? undefined : await response.json().catch(() => undefined);
     const result = options.schema.safeParse(data);
@@ -135,8 +140,14 @@ export function createApiClient({
     return result.data;
   }
 
+  /** A file behind sign-in: a plain link couldn't send the access token, which is in memory. */
+  async function download(path: string): Promise<Blob> {
+    return (await authorized(path, {})).blob();
+  }
+
   return {
     request,
+    download,
     setAuth(hooks: AuthHooks | null): void {
       auth = hooks;
     },

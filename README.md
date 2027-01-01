@@ -52,6 +52,8 @@ Each organization has four roles. Owners and admins can edit what the others may
 
 Check-in and check-out use the database clock, and a session belongs to the date of its check-in in the organization's time zone. A forgotten check-out stays open until the person checks out or an admin corrects it, with a reason that is audited. Members with attendance records can be deactivated but not removed.
 
+The monthly report can be exported as CSV. Values that a spreadsheet would run as formulas are escaped.
+
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.

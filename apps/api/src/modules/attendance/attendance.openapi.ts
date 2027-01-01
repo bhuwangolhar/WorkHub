@@ -54,6 +54,19 @@ export function registerAttendancePaths(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     method: 'get',
+    path: `${base}/report.csv`,
+    tags,
+    summary: 'The monthly totals as a CSV file',
+    security,
+    request: { params: orgParams, query: attendanceReportQuerySchema },
+    responses: {
+      200: { description: 'CSV', content: { 'text/csv': { schema: z.string() } } },
+      400: failure('Invalid request'),
+      ...failures,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
     path: `${base}/today`,
     tags,
     summary: 'Your open session or today’s record',

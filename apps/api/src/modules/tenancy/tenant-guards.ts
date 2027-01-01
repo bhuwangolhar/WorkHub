@@ -1,5 +1,5 @@
 import { hasPermission, type Permission } from '@workhub/shared';
-import type { Request, RequestHandler } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import { z } from 'zod';
 import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import { clientInfo, type ClientInfo } from '../../common/http/client-info';
@@ -27,6 +27,11 @@ export interface Reply {
   body?: unknown;
   /** Runs once the transaction has committed, for side effects. Its result is the body. */
   afterCommit?: () => Promise<unknown>;
+  /**
+   * Writes a non-JSON response once the transaction has committed, so a slow download never holds
+   * a database connection.
+   */
+  stream?: (res: Response) => Promise<void>;
 }
 
 export type TenantHandler = (input: {
@@ -76,6 +81,10 @@ export function createTenantGuards(db: Database) {
       const body: unknown = reply.afterCommit ? await reply.afterCommit() : reply.body;
       res.set('Cache-Control', 'no-store');
       res.status(reply.status ?? 200);
+      if (reply.stream) {
+        await reply.stream(res);
+        return;
+      }
       if (body === undefined) res.end();
       else res.json(body);
     };
