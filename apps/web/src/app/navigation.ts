@@ -3,6 +3,7 @@ import {
   BookUser,
   Building2,
   LayoutDashboard,
+  ScrollText,
   Settings,
   ShieldCheck,
   Users,
@@ -24,5 +25,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Directory', to: 'directory', icon: BookUser },
   { label: 'Departments', to: 'departments', icon: Building2, permission: 'departments:manage' },
   { label: 'Roles', to: 'roles', icon: ShieldCheck, permission: 'roles:manage' },
+  { label: 'Audit log', to: 'audit', icon: ScrollText, permission: 'audit:read' },
   { label: 'Settings', to: 'settings', icon: Settings, permission: 'org:update' },
 ];
