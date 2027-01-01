@@ -8,6 +8,7 @@ export * from './contracts/department';
 export * from './contracts/directory';
 export * from './contracts/invitation';
 export * from './contracts/member';
+export * from './contracts/role';
 export * from './contracts/organization';
 export * from './contracts/system';
 export * from './permissions';

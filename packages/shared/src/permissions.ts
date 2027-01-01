@@ -31,7 +31,8 @@ export type Permission = (typeof PERMISSIONS)[number];
 export const SYSTEM_ROLES = ['owner', 'admin', 'manager', 'employee'] as const;
 export type SystemRole = (typeof SYSTEM_ROLES)[number];
 
-const OWNER_ONLY: readonly Permission[] = ['org:delete', 'billing:manage'];
+/** Stay with the owner: no other role can be given these. */
+export const OWNER_ONLY_PERMISSIONS: readonly Permission[] = ['org:delete', 'billing:manage'];
 
 /**
  * Starting permissions for a new organization. The database is the source of truth at runtime,
@@ -39,7 +40,7 @@ const OWNER_ONLY: readonly Permission[] = ['org:delete', 'billing:manage'];
  */
 export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<SystemRole, readonly Permission[]>> = {
   owner: PERMISSIONS,
-  admin: PERMISSIONS.filter((permission) => !OWNER_ONLY.includes(permission)),
+  admin: PERMISSIONS.filter((permission) => !OWNER_ONLY_PERMISSIONS.includes(permission)),
   manager: [
     'members:read',
     'attendance:read_own',
@@ -69,4 +70,12 @@ export function hasAnyPermission(
   required: readonly Permission[],
 ): boolean {
   return required.some((permission) => granted.has(permission));
+}
+
+/** True when `granted` covers every one of `permissions`. Nobody may manage more than they have. */
+export function isWithin(
+  permissions: Iterable<Permission>,
+  granted: ReadonlySet<Permission>,
+): boolean {
+  return [...permissions].every((permission) => granted.has(permission));
 }
