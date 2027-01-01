@@ -13,6 +13,7 @@ import { noEmailSender, type EmailSender } from './common/email/email-sender';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
 import { createAuthModule } from './modules/auth';
+import { createAuditRouter } from './modules/audit';
 import { createDepartmentRouter } from './modules/departments';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
 import { createInvitationModule } from './modules/invitations';
@@ -81,6 +82,7 @@ export function createApp({
     );
     app.use('/api/v1/orgs/:orgId/directory', authenticated, createDirectoryRouter(guards));
     app.use('/api/v1/orgs/:orgId/departments', authenticated, createDepartmentRouter(guards));
+    app.use('/api/v1/orgs/:orgId/audit-logs', authenticated, createAuditRouter(guards));
     app.use('/api/v1/orgs/:orgId/roles', authenticated, createRoleRouter(guards));
     app.use('/api/v1/orgs/:orgId/invitations', authenticated, invitations.organizationRouter);
     app.use('/api/v1/invitations', invitations.publicRouter);

@@ -6,9 +6,11 @@ import {
   InvalidCredentialsError,
   UnauthorizedError,
 } from '../../common/errors/app-error';
-import { createUnitOfWork } from '../../common/unit-of-work';
+import type { ClientInfo } from '../../common/http/client-info';
+import { createUnitOfWork, type Transaction } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
 import { createTenantContext, setTenantContext } from '../../db/tenant-context';
+import { audit } from '../audit';
 import { createMemberRepository } from '../members';
 import { createOrganizationWithUniqueSlug } from '../organizations';
 import { createDefaultRoles } from '../roles';
@@ -17,12 +19,7 @@ import { createUserRepository } from '../users';
 import { hashPassword, verifyPassword } from './password';
 import { hashRefreshToken } from './refresh-token';
 import { createRefreshTokenRepository } from './refresh-token.repository';
-import {
-  createSessionIssuer,
-  toAuthUser,
-  type ClientInfo,
-  type IssuedSession,
-} from './session-issuer';
+import { createSessionIssuer, toAuthUser, type IssuedSession } from './session-issuer';
 
 export interface AuthServiceOptions {
   db: Database;
@@ -34,6 +31,26 @@ export function createAuthService({ db, accessTokens, refreshTtlDays }: AuthServ
   const unitOfWork = createUnitOfWork(db);
   const { withUser } = createTenantContext(db);
   const issueSession = createSessionIssuer({ accessTokens, refreshTtlDays });
+
+  /** An account is global, so a sign-in appears in the log of each organization it can reach. */
+  async function recordLoginInEachOrganization(
+    tx: Transaction,
+    userId: string,
+    client: ClientInfo,
+  ) {
+    const members = createMemberRepository(tx);
+    await setTenantContext(tx, { orgId: '', userId });
+    for (const { orgId } of await members.listActiveByUser(userId)) {
+      await setTenantContext(tx, { orgId, userId });
+      const member = await members.findActive(orgId, userId);
+      if (!member) continue;
+      await audit.record(
+        tx,
+        { orgId, memberId: member.id, userId, client },
+        { action: 'auth.login', entityType: 'member', entityId: member.id },
+      );
+    }
+  }
 
   return {
     async registerOrganization(
@@ -63,6 +80,13 @@ export function createAuthService({ db, accessTokens, refreshTtlDays }: AuthServ
           userId: user.id,
           roleId: roleIds.owner,
         });
+        const member = await createMemberRepository(tx).findByUser(orgId, user.id);
+        if (!member) throw new Error('The owner could not be read back');
+        await audit.record(
+          tx,
+          { orgId, memberId: member.id, userId: user.id, client },
+          { action: 'organization.created', entityType: 'organization', entityId: orgId },
+        );
         return issueSession(tx, user, randomUUID(), client);
       });
     },
@@ -72,8 +96,11 @@ export function createAuthService({ db, accessTokens, refreshTtlDays }: AuthServ
       const user = await users.findByEmail(input.email);
       const passwordMatches = await verifyPassword(user?.passwordHash, input.password);
       if (!user || !passwordMatches || !user.isActive) throw new InvalidCredentialsError();
-      await users.recordLogin(user.id);
-      return issueSession(db, user, randomUUID(), client);
+      return unitOfWork(async (tx) => {
+        await createUserRepository(tx).recordLogin(user.id);
+        await recordLoginInEachOrganization(tx, user.id, client);
+        return issueSession(tx, user, randomUUID(), client);
+      });
     },
 
     /** Rotation: the presented token is revoked and a new one in the same family replaces it. */

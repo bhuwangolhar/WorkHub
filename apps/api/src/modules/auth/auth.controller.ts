@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 import { UnauthorizedError } from '../../common/errors/app-error';
+import { clientInfo } from '../../common/http/client-info';
 import { getUserId } from '../../common/middleware/require-auth';
 import { loginInput, registerOrgInput } from './auth.schemas';
 import type { AuthService } from './auth.service';
-import { clientInfo, COOKIE_OPTIONS, REFRESH_COOKIE, setRefreshCookie } from './refresh-cookie';
+import { COOKIE_OPTIONS, REFRESH_COOKIE, setRefreshCookie } from './refresh-cookie';
 import type { IssuedSession } from './session-issuer';
 
 function readRefreshToken(req: Request): string | undefined {

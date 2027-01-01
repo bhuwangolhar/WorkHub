@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../../common/unit-of-work';
 import { users } from './user.schema';
 
@@ -20,6 +20,15 @@ export function createUserRepository(db: DbExecutor) {
     async findById(id: string): Promise<UserRow | undefined> {
       const rows = await db.select().from(users).where(eq(users.id, id));
       return rows[0];
+    },
+
+    async findNamesByIds(ids: readonly string[]): Promise<Map<string, string>> {
+      if (ids.length === 0) return new Map();
+      const rows = await db
+        .select({ id: users.id, fullName: users.fullName })
+        .from(users)
+        .where(inArray(users.id, [...ids]));
+      return new Map(rows.map((row) => [row.id, row.fullName]));
     },
 
     /** Returns undefined when the email is already registered. */

@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
+import { AuditLogPage } from '@/features/audit/pages/AuditLogPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage';
 import { DirectoryPage } from '@/features/directory/pages/DirectoryPage';
@@ -52,6 +53,7 @@ export const routes: RouteObject[] = [
           { path: 'directory/:memberId', element: <ProfilePage /> },
           { path: 'departments', element: <DepartmentsPage /> },
           { path: 'roles', element: <RolesPage /> },
+          { path: 'audit', element: <AuditLogPage /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
       },

@@ -15,13 +15,22 @@ interface MemberPickerProps {
   onChange: (member: PickedMember | null) => void;
   /** Someone who must not be offered, such as the person choosing their own manager. */
   excludeId?: string;
+  /** What choosing nobody means here. */
+  emptyLabel?: string;
 }
 
 /**
  * Search, then choose. The server returns a short list of matches, so this still works when an
  * organization has thousands of members.
  */
-export function MemberPicker({ label, orgId, value, onChange, excludeId }: MemberPickerProps) {
+export function MemberPicker({
+  label,
+  orgId,
+  value,
+  onChange,
+  excludeId,
+  emptyLabel = 'None',
+}: MemberPickerProps) {
   const id = useId();
   const [search, setSearch] = useState('');
   const query = directoryQuerySchema.parse({ search: search.trim() || undefined });
@@ -38,7 +47,7 @@ export function MemberPicker({ label, orgId, value, onChange, excludeId }: Membe
       <Input
         type="search"
         aria-label={`Search for ${label.toLowerCase()}`}
-        placeholder="Type a name to narrow the list"
+        placeholder="Type a name"
         maxLength={100}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
@@ -52,7 +61,7 @@ export function MemberPicker({ label, orgId, value, onChange, excludeId }: Membe
           onChange(match ? { id: match.memberId, name: match.fullName } : null);
         }}
       >
-        <option value="">None</option>
+        <option value="">{emptyLabel}</option>
         {value && <option value={value.id}>{value.name}</option>}
         {matches.map((item) => (
           <option key={item.memberId} value={item.memberId}>

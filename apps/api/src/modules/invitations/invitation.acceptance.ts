@@ -12,9 +12,11 @@ import {
   ValidationError,
   type ValidationIssue,
 } from '../../common/errors/app-error';
+import type { ClientInfo } from '../../common/http/client-info';
 import { createUnitOfWork, type Transaction } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
 import { setInviteTokenContext, setTenantContext } from '../../db/tenant-context';
+import { audit } from '../audit';
 import { hashPassword, type SessionIssuer } from '../auth';
 import { createMemberRepository } from '../members';
 import { createOrganizationRepository } from '../organizations';
@@ -29,8 +31,6 @@ import {
   invitationUsed,
 } from './invitation.errors';
 import { createInvitationRepository, type InvitationRow } from './invitation.repository';
-
-type ClientInfo = Parameters<SessionIssuer>[3];
 
 /** The inviter must still be able to send this invitation, or it is treated as withdrawn. */
 async function inviterStillAllowed(tx: Transaction, row: InvitationRow, invitedRole: string) {
@@ -78,11 +78,20 @@ function requireNewAccountFields(input: AcceptInvitationRequest) {
 export function createInvitationAcceptance(db: Database, issueSession: SessionIssuer) {
   const unitOfWork = createUnitOfWork(db);
 
-  async function join(tx: Transaction, row: InvitationRow, userId: string) {
+  async function join(tx: Transaction, row: InvitationRow, userId: string, client: ClientInfo) {
     const members = createMemberRepository(tx);
     if (await members.findByUser(row.orgId, userId)) throw alreadyMember();
     await members.add({ orgId: row.orgId, userId, roleId: row.roleId });
     await createInvitationRepository(tx).markAccepted(row.orgId, row.id);
+
+    const member = await members.findByUser(row.orgId, userId);
+    if (!member) throw new Error('The new member could not be read back');
+    const actor = { orgId: row.orgId, memberId: member.id, userId, client };
+    await audit.record(tx, actor, {
+      action: 'invitation.accepted',
+      entityType: 'invitation',
+      entityId: row.id,
+    });
   }
 
   return {
@@ -103,14 +112,18 @@ export function createInvitationAcceptance(db: Database, issueSession: SessionIs
     },
 
     /** For a signed-in user: the account's email must be the invited one. */
-    async acceptAsUser(token: string, userId: string): Promise<AcceptInvitationResponse> {
+    async acceptAsUser(
+      token: string,
+      userId: string,
+      client: ClientInfo,
+    ): Promise<AcceptInvitationResponse> {
       return unitOfWork(async (tx) => {
         const { row } = await openInvitation(tx, token);
         const user = await createUserRepository(tx).findById(userId);
         if (!user?.isActive) throw new UnauthorizedError();
         if (user.email.toLowerCase() !== row.email.toLowerCase()) throw emailMismatch();
         await setTenantContext(tx, { orgId: row.orgId, userId });
-        await join(tx, row, user.id);
+        await join(tx, row, user.id, client);
         return { orgId: row.orgId, session: null };
       });
     },
@@ -130,7 +143,7 @@ export function createInvitationAcceptance(db: Database, issueSession: SessionIs
         // An existing account joins only after signing in to it.
         if (!user) throw new EmailTakenError();
         await setTenantContext(tx, { orgId: row.orgId, userId: user.id });
-        await join(tx, row, user.id);
+        await join(tx, row, user.id, client);
         const issued = await issueSession(tx, user, randomUUID(), client);
         return { orgId: row.orgId, issued };
       });

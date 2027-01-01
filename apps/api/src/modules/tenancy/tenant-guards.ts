@@ -2,6 +2,7 @@ import { hasPermission, type Permission } from '@workhub/shared';
 import type { Request, RequestHandler } from 'express';
 import { z } from 'zod';
 import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
+import { clientInfo, type ClientInfo } from '../../common/http/client-info';
 import { getUserId } from '../../common/middleware/require-auth';
 import type { Transaction } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
@@ -17,6 +18,8 @@ export interface TenantContext {
   role: string;
   /** Read from the database once per request. */
   permissions: ReadonlySet<Permission>;
+  /** Where the request came from, for the audit log. */
+  client: ClientInfo;
 }
 
 export interface Reply {
@@ -38,7 +41,7 @@ async function loadContext(
   tx: Transaction,
   orgId: string,
   userId: string,
-): Promise<TenantContext | undefined> {
+): Promise<Omit<TenantContext, 'client'> | undefined> {
   const user = await createUserRepository(tx).findById(userId);
   if (!user?.isActive) return undefined;
   const member = await createMemberRepository(tx).findActive(orgId, userId);
@@ -67,7 +70,7 @@ export function createTenantGuards(db: Database) {
         // 404, not 403: outsiders must not learn that the organization exists.
         if (!context) throw orgNotFound();
         if (required && !hasPermission(context.permissions, required)) throw new ForbiddenError();
-        return handler({ context, tx, req });
+        return handler({ context: { ...context, client: clientInfo(req) }, tx, req });
       });
 
       const body: unknown = reply.afterCommit ? await reply.afterCommit() : reply.body;

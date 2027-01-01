@@ -34,6 +34,11 @@ All organizations share one schema. One query that forgets `WHERE org_id = ...` 
 - Foreign key checks ignore Row-Level Security, so every reference between tenant tables includes `org_id`. That is what stops a profile pointing at another tenant's department or manager.
 - A manager change takes a per-organization advisory lock and then walks the chain, so two changes at once can't create a loop.
 
+## Audit log
+
+- `audit_logs` has the same tenant policy, and `UPDATE`, `DELETE` and `TRUNCATE` are revoked from `workhub_app`. The owner role can still change it, so this protects against the application, not against whoever holds the owner password.
+- Entries are written in the transaction that makes the change. `actor_member_id` has no foreign key, and `actor_user_id` keeps the actor's name after they are removed.
+
 ## Known limitation
 
 The person who creates an invitation sees the link, so they could accept it for an address they don't own. Email verification (Step 25) addresses this.

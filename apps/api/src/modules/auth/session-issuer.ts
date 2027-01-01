@@ -1,14 +1,10 @@
 import type { AuthSession } from '@workhub/shared';
 import type { AccessTokens } from '../../common/auth/access-token';
+import type { ClientInfo } from '../../common/http/client-info';
 import type { DbExecutor } from '../../common/unit-of-work';
 import type { UserRow } from '../users';
 import { generateRefreshToken, hashRefreshToken } from './refresh-token';
 import { createRefreshTokenRepository } from './refresh-token.repository';
-
-export interface ClientInfo {
-  userAgent: string | null;
-  ip: string | null;
-}
 
 export interface IssuedSession {
   session: AuthSession;
