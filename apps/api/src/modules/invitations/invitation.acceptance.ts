@@ -18,6 +18,7 @@ import type { Database } from '../../db/client';
 import { setInviteTokenContext, setTenantContext } from '../../db/tenant-context';
 import { audit } from '../audit';
 import { hashPassword, type SessionIssuer } from '../auth';
+import { allocateForMember } from '../leave';
 import { createMemberRepository } from '../members';
 import { createOrganizationRepository } from '../organizations';
 import { createRoleRepository } from '../roles';
@@ -86,6 +87,7 @@ export function createInvitationAcceptance(db: Database, issueSession: SessionIs
 
     const member = await members.findByUser(row.orgId, userId);
     if (!member) throw new Error('The new member could not be read back');
+    await allocateForMember(tx, row.orgId, member.id);
     const actor = { orgId: row.orgId, memberId: member.id, userId, client };
     await audit.record(tx, actor, {
       action: 'invitation.accepted',

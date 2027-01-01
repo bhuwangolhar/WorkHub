@@ -18,6 +18,11 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   'department.deleted': 'Deleted a department',
   'profile.updated': 'Changed a profile',
   'attendance.corrected': 'Corrected attendance',
+  'leave.type_created': 'Added a leave type',
+  'leave.type_updated': 'Changed a leave type',
+  'leave.holiday_added': 'Added a holiday',
+  'leave.holiday_removed': 'Removed a holiday',
+  'leave.balances_allocated': 'Allocated leave balances',
 };
 
 export const ENTITY_LABELS: Record<AuditEntityType, string> = {
@@ -27,6 +32,8 @@ export const ENTITY_LABELS: Record<AuditEntityType, string> = {
   role: 'Role',
   department: 'Department',
   attendance: 'Attendance',
+  leave_type: 'Leave type',
+  holiday: 'Holiday',
 };
 
 /** An action this build doesn't know yet is shown as the server sent it. */

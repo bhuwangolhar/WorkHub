@@ -160,6 +160,14 @@ export function createMemberRepository(db: DbExecutor) {
       return new Map(rows.map((row) => [row.id, row.fullName]));
     },
 
+    async listActiveIds(orgId: string): Promise<string[]> {
+      const rows = await db
+        .select({ id: orgMembers.id })
+        .from(orgMembers)
+        .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.status, 'active')));
+      return rows.map((row) => row.id);
+    },
+
     async findDirectoryEntry(orgId: string, memberId: string): Promise<MemberRow | undefined> {
       const rows = await db
         .select()

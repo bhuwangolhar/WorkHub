@@ -299,6 +299,32 @@ Assert-That ("$($csv.Headers['Content-Type'])" -match 'text/csv') 'the report do
 $foreignAttendance = Invoke-Api "orgs/$acmeId/attendance?scope=all" $globexOwner
 Assert-That ($foreignAttendance.Status -eq 404) 'another tenant cannot read attendance'
 
+# --- Leave configuration ---
+$types = Invoke-Api "orgs/$acmeId/leave-types" $acmeEmployee
+Assert-That ($types.Data.items.Count -ge 3) 'an employee can read the leave types'
+$balances = Invoke-Api "orgs/$acmeId/leave-balances" $acmeEmployee
+Assert-That ($balances.Data.items.Count -ge 3) 'and their own balances'
+$leaveYear = $balances.Data.year
+
+$holidayDate = "$($leaveYear + 5)-06-15"
+$holiday = Invoke-Api "orgs/$acmeId/holidays" $acmeOwner -Method 'Post' `
+  -Body @{ date = $holidayDate; name = 'Smoke holiday' }
+Assert-That ($holiday.Status -eq 201) 'the owner can add a holiday'
+$duplicate = Invoke-Api "orgs/$acmeId/holidays" $acmeOwner -Method 'Post' `
+  -Body @{ date = $holidayDate; name = 'Again' }
+Assert-That ($duplicate.Status -eq 409) 'a second holiday on one date is refused'
+$gone = Invoke-Api "orgs/$acmeId/holidays/$($holiday.Data.id)" $acmeOwner -Method 'Delete'
+Assert-That ($gone.Status -eq 204) 'and remove it'
+
+$allocated = Invoke-Api "orgs/$acmeId/leave-balances/allocate" $acmeOwner -Method 'Post' `
+  -Body @{ year = $leaveYear }
+Assert-That ($allocated.Status -eq 200) 'balances can be allocated again safely'
+$notAllowed = Invoke-Api "orgs/$acmeId/holidays" $acmeEmployee -Method 'Post' `
+  -Body @{ date = $holidayDate; name = 'Mine' }
+Assert-That ($notAllowed.Status -eq 403) 'an employee cannot add holidays'
+$foreignLeave = Invoke-Api "orgs/$acmeId/leave-types" $globexOwner
+Assert-That ($foreignLeave.Status -eq 404) 'another tenant cannot read leave setup'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1
