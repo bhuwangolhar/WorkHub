@@ -9,10 +9,13 @@ import { notFoundHandler } from './common/middleware/not-found';
 import { requireAuth } from './common/middleware/require-auth';
 import { createAccessTokens } from './common/auth/access-token';
 import { createDocsRouter } from './common/openapi/docs-router';
+import { noEmailSender, type EmailSender } from './common/email/email-sender';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
 import { createAuthModule } from './modules/auth';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
+import { createInvitationModule } from './modules/invitations';
+import { createMemberRouter } from './modules/members';
 import { createOrganizationRouter } from './modules/organizations';
 import { createSystemModule } from './modules/system';
 import { createMyOrganizationsRouter, createTenantGuards } from './modules/tenancy';
@@ -25,9 +28,16 @@ export interface AppDependencies {
   logger: Logger;
   readinessChecks?: readonly ReadinessCheck[];
   db?: Database;
+  email?: EmailSender;
 }
 
-export function createApp({ env, logger, readinessChecks = [], db }: AppDependencies): Express {
+export function createApp({
+  env,
+  logger,
+  readinessChecks = [],
+  db,
+  email = noEmailSender,
+}: AppDependencies): Express {
   const app = express();
 
   app.set('trust proxy', env.TRUST_PROXY);
@@ -57,7 +67,12 @@ export function createApp({ env, logger, readinessChecks = [], db }: AppDependen
     app.use('/api/v1/auth', createAuthModule({ db, env, accessTokens }));
     app.use('/api/v1/me', authenticated, createMyOrganizationsRouter(db));
     // Everything under one organization goes through the tenant guards.
-    app.use('/api/v1/orgs/:orgId', authenticated, createOrganizationRouter(createTenantGuards(db)));
+    const guards = createTenantGuards(db);
+    const invitations = createInvitationModule({ db, env, accessTokens, guards, email });
+    app.use('/api/v1/orgs/:orgId', authenticated, createOrganizationRouter(guards));
+    app.use('/api/v1/orgs/:orgId/members', authenticated, createMemberRouter(guards));
+    app.use('/api/v1/orgs/:orgId/invitations', authenticated, invitations.organizationRouter);
+    app.use('/api/v1/invitations', invitations.publicRouter);
     app.use('/api/v1/system', createSystemModule(db));
   }
 

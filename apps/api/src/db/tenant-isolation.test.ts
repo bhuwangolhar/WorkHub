@@ -16,6 +16,7 @@ const TENANT_TABLES = [
   { table: 'roles', column: 'org_id' },
   { table: 'role_permissions', column: 'org_id' },
   { table: 'org_members', column: 'org_id' },
+  { table: 'invitations', column: 'org_id' },
 ] as const;
 
 interface Tenant {
@@ -44,6 +45,13 @@ beforeAll(async () => {
   await seedDatabase(database.appDb);
   acme = await loadTenant('acme');
   globex = await loadTenant('globex');
+  for (const [index, tenant] of [acme, globex].entries()) {
+    await database.pool.query(
+      `insert into invitations (org_id, email, role_id, token_hash, expires_at)
+       values ($1, 'guest@example.com', $2, $3, now() + interval '1 day')`,
+      [tenant.orgId, tenant.roleId, String(index).repeat(64)],
+    );
+  }
 });
 afterAll(() => database.close());
 
@@ -68,6 +76,9 @@ const insertInto: Record<(typeof TENANT_TABLES)[number]['table'], () => SQL> = {
   org_members: () =>
     sql`insert into org_members (org_id, user_id, role_id)
         values (${globex.orgId}, ${acme.ownerId}, ${globex.roleId})`,
+  invitations: () =>
+    sql`insert into invitations (org_id, email, role_id, token_hash, expires_at)
+        values (${globex.orgId}, 'intruder@example.com', ${globex.roleId}, ${'f'.repeat(64)}, now())`,
 };
 
 const rlsViolation = { cause: { code: '42501' } };
@@ -83,7 +94,8 @@ describe('every tenant table', () => {
   it('is listed here', async () => {
     const { rows } = await database.pool.query<{ table_name: string }>(
       `select table_name from information_schema.columns
-       where table_schema = 'public' and column_name = 'org_id'`,
+       join information_schema.tables using (table_schema, table_name)
+       where table_schema = 'public' and column_name = 'org_id' and table_type = 'BASE TABLE'`,
     );
     const withOrgId = rows.map((row) => row.table_name);
     expect([...withOrgId, 'organizations'].sort()).toEqual(
@@ -131,6 +143,52 @@ describe('every tenant table', () => {
 
       expect([updated.rowCount, deleted.rowCount]).toEqual([0, 0]);
     });
+  });
+});
+
+describe('the member_directory view', () => {
+  it('shows only the current organization, without any WHERE clause', async () => {
+    const ids = await orgIdsIn('member_directory', 'org_id');
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids)).toEqual(new Set([acme.orgId]));
+  });
+
+  it('shows nothing without a context', async () => {
+    const { rows } = await database.appDb.execute(sql`select 1 from member_directory`);
+    expect(rows).toEqual([]);
+  });
+
+  // Neon's owner role has BYPASSRLS. A view that ran with its owner's rights would leak there.
+  it('stays isolated when its owner is not held by Row-Level Security', async () => {
+    await database.pool.query('alter view member_directory owner to current_user');
+    try {
+      expect(new Set(await orgIdsIn('member_directory', 'org_id'))).toEqual(new Set([acme.orgId]));
+    } finally {
+      await database.pool.query('alter view member_directory owner to workhub_owner');
+    }
+  });
+});
+
+describe('the invitation token lookup', () => {
+  const visibleWith = (tokenHash: string) =>
+    database.appDb.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.invite_token_hash', ${tokenHash}, true)`);
+      const { rows } = await tx.execute(sql`select org_id from invitations`);
+      return rows.map((row) => row.org_id as string);
+    });
+
+  it('reveals only the invitation that matches the token', async () => {
+    await expect(visibleWith('1'.repeat(64))).resolves.toEqual([globex.orgId]);
+    await expect(visibleWith('e'.repeat(64))).resolves.toEqual([]);
+  });
+
+  it('adds nothing while an organization is set', async () => {
+    const ids = await inAcme(async (tx) => {
+      await tx.execute(sql`select set_config('app.invite_token_hash', ${'1'.repeat(64)}, true)`);
+      const { rows } = await tx.execute(sql`select org_id from invitations`);
+      return rows.map((row) => row.org_id as string);
+    });
+    expect(ids).toEqual([acme.orgId]);
   });
 });
 

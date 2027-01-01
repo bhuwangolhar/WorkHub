@@ -1,4 +1,4 @@
-# Data model (Steps 9-12)
+# Data model (Steps 9-14)
 
 ```mermaid
 erDiagram
@@ -9,6 +9,9 @@ erDiagram
   organizations ||--o{ org_members : "has"
   roles ||--o{ role_permissions : "grants"
   roles ||--o{ org_members : "assigned to"
+  organizations ||--o{ invitations : "has"
+  roles ||--o{ invitations : "offered by"
+  org_members |o--o{ invitations : "sends"
 
   users {
     uuid id PK
@@ -48,6 +51,17 @@ erDiagram
     text status "active or deactivated"
     timestamptz joined_at
   }
+  invitations {
+    uuid id PK
+    uuid org_id FK
+    citext email "one open invitation per org"
+    uuid role_id FK
+    text token_hash UK
+    uuid invited_by_member_id FK
+    timestamptz expires_at
+    timestamptz accepted_at
+    timestamptz revoked_at
+  }
 ```
 
 `created_at` and `updated_at` are omitted from the diagram. `app_metadata` is infrastructure and unrelated to the domain.
@@ -61,7 +75,10 @@ erDiagram
 | roles            | Tenant                                  | `org_id`      |
 | role_permissions | Tenant                                  | `org_id`      |
 | org_members      | Tenant                                  | `org_id`      |
+| invitations      | Tenant                                  | `org_id`      |
 | refresh_tokens   | Global: belongs to a user               | none          |
+
+`member_directory` is a `security_invoker` view over `org_members`, `users` and `roles`, used by the member list.
 
 Row-Level Security is enabled and forced on every tenant table (see [ADR-001](decisions/ADR-001-tenant-isolation.md)).
 
@@ -69,16 +86,17 @@ What the database already enforces: child rows reference `roles (org_id, id)`, s
 
 ## Constraints
 
-| Table            | Primary key                                 | Unique                                                      | Foreign keys (on delete)                                                                                            | Checks                                                                      |
-| ---------------- | ------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| users            | `pk_users`                                  | `uq_users_email`                                            | none                                                                                                                | `ck_users_email_format`, `ck_users_full_name_not_blank`                     |
-| organizations    | `pk_organizations`                          | `uq_organizations_slug`                                     | `fk_organizations_created_by_user_id` (set null)                                                                    | `ck_organizations_name_not_blank`, `_slug_format`, `_plan`, `_working_days` |
-| roles            | `pk_roles`                                  | `uq_roles_org_id_name`, `uq_roles_org_id_id`                | `fk_roles_org_id` (cascade)                                                                                         | `ck_roles_name_not_blank`                                                   |
-| role_permissions | `pk_role_permissions` (role_id, permission) | none                                                        | `fk_role_permissions_org_id_role_id` (cascade)                                                                      | `ck_role_permissions_permission_format`                                     |
-| org_members      | `pk_org_members`                            | `uq_org_members_org_id_user_id`, `uq_org_members_org_id_id` | `fk_org_members_org_id` (cascade), `fk_org_members_user_id` (restrict), `fk_org_members_org_id_role_id` (no action) | `ck_org_members_status`                                                     |
-| refresh_tokens   | `pk_refresh_tokens`                         | `uq_refresh_tokens_token_hash`                              | `fk_refresh_tokens_user_id` (cascade), `fk_refresh_tokens_replaced_by_id` (set null)                                | `ck_refresh_tokens_token_hash_format`, `_expires_after_creation`            |
+| Table            | Primary key                                 | Unique                                                                                                       | Foreign keys (on delete)                                                                                                                | Checks                                                                           |
+| ---------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| users            | `pk_users`                                  | `uq_users_email`                                                                                             | none                                                                                                                                    | `ck_users_email_format`, `ck_users_full_name_not_blank`                          |
+| organizations    | `pk_organizations`                          | `uq_organizations_slug`                                                                                      | `fk_organizations_created_by_user_id` (set null)                                                                                        | `ck_organizations_name_not_blank`, `_slug_format`, `_plan`, `_working_days`      |
+| roles            | `pk_roles`                                  | `uq_roles_org_id_name`, `uq_roles_org_id_id`                                                                 | `fk_roles_org_id` (cascade)                                                                                                             | `ck_roles_name_not_blank`                                                        |
+| role_permissions | `pk_role_permissions` (role_id, permission) | none                                                                                                         | `fk_role_permissions_org_id_role_id` (cascade)                                                                                          | `ck_role_permissions_permission_format`                                          |
+| org_members      | `pk_org_members`                            | `uq_org_members_org_id_user_id`, `uq_org_members_org_id_id`                                                  | `fk_org_members_org_id` (cascade), `fk_org_members_user_id` (restrict), `fk_org_members_org_id_role_id` (no action)                     | `ck_org_members_status`                                                          |
+| refresh_tokens   | `pk_refresh_tokens`                         | `uq_refresh_tokens_token_hash`                                                                               | `fk_refresh_tokens_user_id` (cascade), `fk_refresh_tokens_replaced_by_id` (set null)                                                    | `ck_refresh_tokens_token_hash_format`, `_expires_after_creation`                 |
+| invitations      | `pk_invitations`                            | `uq_invitations_token_hash`, `uq_invitations_org_id_id`, `uq_invitations_org_id_email_open` (open rows only) | `fk_invitations_org_id` (cascade), `fk_invitations_org_id_role_id` (no action), `fk_invitations_org_id_invited_by_member_id` (set null) | `ck_invitations_token_hash_format`, `_email_format`, `_not_accepted_and_revoked` |
 
-Indexes beyond the ones those keys create: `idx_organizations_created_by_user_id`, `idx_org_members_user_id`, `idx_org_members_org_id_role_id`, `idx_role_permissions_org_id_role_id`, `idx_refresh_tokens_user_id`, `idx_refresh_tokens_family_id`, `idx_refresh_tokens_replaced_by_id`.
+Indexes beyond the ones those keys create: `idx_organizations_created_by_user_id`, `idx_org_members_user_id`, `idx_org_members_org_id_role_id`, `idx_role_permissions_org_id_role_id`, `idx_refresh_tokens_user_id`, `idx_refresh_tokens_family_id`, `idx_refresh_tokens_replaced_by_id`, `idx_invitations_org_id_role_id`, `idx_invitations_org_id_invited_by_member_id`.
 
 ## Roles and permissions
 

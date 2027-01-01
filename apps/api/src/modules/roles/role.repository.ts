@@ -39,6 +39,14 @@ export function createRoleRepository(db: DbExecutor) {
         .onConflictDoNothing();
     },
 
+    async findIdByName(orgId: string, name: string): Promise<string | undefined> {
+      const rows = await db
+        .select({ id: roles.id })
+        .from(roles)
+        .where(and(eq(roles.orgId, orgId), eq(roles.name, name)));
+      return rows[0]?.id;
+    },
+
     /** Spans organizations: used to describe the signed-in user's own memberships. */
     async findNamesByIds(ids: readonly string[]): Promise<Map<string, string>> {
       if (ids.length === 0) return new Map();

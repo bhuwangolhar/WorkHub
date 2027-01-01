@@ -13,6 +13,11 @@ export async function setTenantContext(tx: Transaction, { orgId, userId }: Tenan
                               set_config('app.current_user_id', ${userId}, true)`);
 }
 
+/** Lets the transaction read the one invitation whose token it was given. */
+export async function setInviteTokenContext(tx: Transaction, tokenHash: string) {
+  await tx.execute(sql`select set_config('app.invite_token_hash', ${tokenHash}, true)`);
+}
+
 /**
  * Runs work in one transaction that carries who is asking, for Row-Level Security to read.
  * `true` makes each setting local to the transaction, so it can't leak to the next pool user.

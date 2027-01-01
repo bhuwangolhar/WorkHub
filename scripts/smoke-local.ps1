@@ -186,6 +186,41 @@ Assert-That ($denied.Status -eq 403) 'an employee cannot change settings'
 $allowed = Invoke-Api "orgs/$acmeId" $acmeOwner -Method 'Patch' -Body @{ name = 'Acme Corp' }
 Assert-That ($allowed.Status -eq 200) 'the owner can change settings'
 
+# --- Invitations and members ---
+function Invoke-Accept {
+  param([hashtable]$Body)
+  $response = Invoke-WebRequest -UseBasicParsing -Uri "$WebUrl/api/v1/invitations/accept" `
+    -Method Post -Headers @{ 'X-Requested-With' = 'smoke' } -ContentType 'application/json' `
+    -Body ($Body | ConvertTo-Json)
+  return $response.Content | ConvertFrom-Json
+}
+
+$inviteEmail = "smoke-$([guid]::NewGuid().ToString('N').Substring(0, 12))@example.com"
+$invite = Invoke-Api "orgs/$acmeId/invitations" $acmeOwner -Method 'Post' `
+  -Body @{ email = $inviteEmail; role = 'employee' }
+Assert-That ($invite.Status -eq 201) 'the owner can invite by email'
+Assert-That ($invite.Data.emailSent -eq $true) 'the invitation email was handed to Mailpit'
+
+$mailUrl = 'http://localhost:' + (Get-EnvValue 'MAILPIT_UI_PORT' '8025')
+$mail = (Invoke-WebRequest -UseBasicParsing -Uri "$mailUrl/api/v1/search?query=to:$inviteEmail").Content |
+  ConvertFrom-Json
+Assert-That ($mail.messages_count -eq 1) 'Mailpit received the invitation'
+
+$inviteToken = ($invite.Data.inviteUrl -split '#token=')[1]
+$joined = Invoke-Accept @{ token = $inviteToken; fullName = 'Smoke Test'; password = 'smoke-test-password' }
+Assert-That ($joined.orgId -eq $acmeId) 'a new user can accept the invitation'
+
+$found = Invoke-Api "orgs/$acmeId/members?search=$inviteEmail" $acmeOwner
+Assert-That ($found.Data.total -eq 1) 'the new member is in the list'
+$newId = $found.Data.items[0].id
+
+$forbidden = Invoke-Api "orgs/$acmeId/members" $acmeEmployee
+Assert-That ($forbidden.Status -eq 403) 'an employee cannot list members'
+$foreign = Invoke-Api "orgs/$globexId/members/$newId" $globexOwner -Method 'Delete'
+Assert-That ($foreign.Status -eq 404) 'another tenant cannot remove the member'
+$removed = Invoke-Api "orgs/$acmeId/members/$newId" $acmeOwner -Method 'Delete'
+Assert-That ($removed.Status -eq 204) 'the owner can remove the member'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

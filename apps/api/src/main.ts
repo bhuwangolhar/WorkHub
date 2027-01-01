@@ -1,4 +1,5 @@
 import { createApp } from './app';
+import { createSmtpEmailSender, noEmailSender } from './common/email/email-sender';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
 import { createShutdownHandler } from './common/shutdown';
@@ -34,9 +35,14 @@ try {
   logger.warn({ err: toLogSafeError(err) }, 'Could not check the database role');
 }
 
+const email = env.SMTP_URL
+  ? createSmtpEmailSender({ url: env.SMTP_URL, from: env.MAIL_FROM, logger })
+  : noEmailSender;
+
 const app = createApp({
   env,
   logger,
+  email,
   db: createDb(pool),
   readinessChecks: [createDatabaseReadinessCheck(pool)],
 });
