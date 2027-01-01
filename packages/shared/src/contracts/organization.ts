@@ -27,11 +27,11 @@ export const organizationSchema = z
 
 export const updateOrganizationRequestSchema = z
   .object({
-    name: z.string().trim().min(2).max(80).optional(),
+    name: z.string().trim().min(2, 'Use at least 2 characters').max(80).optional(),
     timezone: z.string().max(64).refine(isTimeZone, 'Unknown time zone').optional(),
     workingDays: z
       .array(z.number().int().min(1).max(7))
-      .min(1)
+      .min(1, 'Choose at least one day')
       .max(7)
       .refine((days) => new Set(days).size === days.length, 'Days must not repeat')
       .optional(),

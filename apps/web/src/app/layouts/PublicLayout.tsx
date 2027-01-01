@@ -1,6 +1,9 @@
 import { NavLink, Outlet } from 'react-router';
+import { useSession } from '@/features/auth/session';
 
 export function PublicLayout() {
+  const { status } = useSession();
+
   return (
     <div className="min-h-svh bg-background text-foreground">
       <a href="#main" className="sr-only focus:not-sr-only focus:block focus:p-2">
@@ -12,7 +15,14 @@ export function PublicLayout() {
           <NavLink to="/" end>
             Status
           </NavLink>
-          <NavLink to="/login">Sign in</NavLink>
+          {status === 'authenticated' ? (
+            <NavLink to="/app">Open app</NavLink>
+          ) : (
+            <>
+              <NavLink to="/login">Sign in</NavLink>
+              <NavLink to="/register">Create organization</NavLink>
+            </>
+          )}
         </nav>
       </header>
       <main id="main" className="mx-auto max-w-3xl p-4">
