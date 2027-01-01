@@ -6,6 +6,7 @@ export const citext = customType<{ data: string }>({
 });
 
 export const id = () => uuid().notNull().defaultRandom();
-export const timestamptz = () => timestamp({ withTimezone: true });
+export const timestamptz = (name?: string) =>
+  name ? timestamp(name, { withTimezone: true }) : timestamp({ withTimezone: true });
 export const createdAt = () => timestamptz().notNull().defaultNow();
 export const updatedAt = () => timestamptz().notNull().defaultNow();

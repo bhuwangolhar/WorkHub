@@ -40,6 +40,10 @@ npm run dev -w apps/web
 
 Open <http://localhost:5173>. The dev server proxies `/api` to port 3000. Set `API_PROXY_TARGET` if the API runs elsewhere.
 
+## Invitations and email
+
+Compose runs [Mailpit](http://localhost:8025), which catches invitation emails. Without `SMTP_URL`, as in production, no email is sent and the invite link is returned to the inviter to copy.
+
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.

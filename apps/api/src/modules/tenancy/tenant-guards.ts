@@ -22,6 +22,8 @@ export interface TenantContext {
 export interface Reply {
   status?: number;
   body?: unknown;
+  /** Runs once the transaction has committed, for side effects. Its result is the body. */
+  afterCommit?: () => Promise<unknown>;
 }
 
 export type TenantHandler = (input: {
@@ -68,10 +70,11 @@ export function createTenantGuards(db: Database) {
         return handler({ context, tx, req });
       });
 
+      const body: unknown = reply.afterCommit ? await reply.afterCommit() : reply.body;
       res.set('Cache-Control', 'no-store');
       res.status(reply.status ?? 200);
-      if (reply.body === undefined) res.end();
-      else res.json(reply.body);
+      if (body === undefined) res.end();
+      else res.json(body);
     };
   }
 

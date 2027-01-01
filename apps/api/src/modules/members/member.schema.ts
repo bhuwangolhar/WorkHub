@@ -4,12 +4,13 @@ import {
   foreignKey,
   index,
   pgTable,
+  pgView,
   primaryKey,
   text,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, id, updatedAt } from '../../db/column-types';
+import { citext, createdAt, id, timestamptz, updatedAt } from '../../db/column-types';
 import { organizations } from '../organizations/organization.schema';
 import { roles } from '../roles/role.schema';
 import { users } from '../users/user.schema';
@@ -51,3 +52,15 @@ export const orgMembers = pgTable(
     check('ck_org_members_status', sql`${table.status} in ('active', 'deactivated')`),
   ],
 );
+
+/** A read model for lists. The view is created by hand in the migration, hence existing(). */
+export const memberDirectory = pgView('member_directory', {
+  id: uuid('id').notNull(),
+  orgId: uuid('org_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  fullName: text('full_name').notNull(),
+  email: citext('email').notNull(),
+  roleName: text('role_name').notNull(),
+  status: text('status', { enum: ['active', 'deactivated'] }).notNull(),
+  joinedAt: timestamptz('joined_at').notNull(),
+}).existing();

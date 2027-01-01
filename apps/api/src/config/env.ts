@@ -24,6 +24,8 @@ const booleanFlag = z
   .default('false')
   .transform((value) => value === 'true');
 
+const emptyToUndefined = (value: unknown) => (value === '' ? undefined : value);
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -41,10 +43,16 @@ export const envSchema = z
     ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(900),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(10),
+    // Base address for links sent to users. Defaults to the first CORS origin.
+    APP_URL: z.preprocess(emptyToUndefined, z.url({ protocol: /^https?$/ }).optional()),
+    // Unset means no email is sent, and invite links are copied by hand.
+    SMTP_URL: z.preprocess(emptyToUndefined, z.url({ protocol: /^smtps?$/ }).optional()),
+    MAIL_FROM: z.string().min(3).default('WorkHub <no-reply@workhub.local>'),
   })
   .transform((env) => ({
     ...env,
     DATABASE_DIRECT_URL: env.DATABASE_DIRECT_URL ?? env.DATABASE_URL,
+    APP_URL: (env.APP_URL ?? env.CORS_ORIGINS[0] ?? 'http://localhost:5173').replace(/\/+$/, ''),
   }));
 
 export type Env = z.infer<typeof envSchema>;

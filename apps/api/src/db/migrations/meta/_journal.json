@@ -50,6 +50,13 @@
       "when": 1798343538566,
       "tag": "0006_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798520528109,
+      "tag": "0007_brown_galactus",
+      "breakpoints": true
     }
   ]
 }

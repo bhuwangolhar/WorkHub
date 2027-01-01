@@ -28,6 +28,8 @@ Pull request, then CI, then squash merge to `main`. Render deploys after CI pass
 
 Render provides `PORT`. Vercel needs no variables.
 
+`APP_URL` defaults to the first `CORS_ORIGINS` value, so invite links point at the web app. Leave `SMTP_URL` unset: Render's free tier blocks SMTP, and invite links are copied by hand.
+
 ## Rollback
 
 - **API:** Render, service, Events, roll back to an earlier deploy. Afterwards check that auto-deploy is still on.

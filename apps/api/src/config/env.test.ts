@@ -18,6 +18,8 @@ describe('parseEnv', () => {
       DATABASE_DIRECT_URL: DATABASE_URL,
       DB_POOL_MAX: 5,
       RUN_MIGRATIONS_ON_BOOT: false,
+      APP_URL: 'http://localhost:5173',
+      MAIL_FROM: 'WorkHub <no-reply@workhub.local>',
       JWT_ACCESS_SECRET,
       ACCESS_TOKEN_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
@@ -72,6 +74,18 @@ describe('parseEnv', () => {
     expect(parse({ RUN_MIGRATIONS_ON_BOOT: 'false' }).RUN_MIGRATIONS_ON_BOOT).toBe(false);
     expect(parse({ RUN_MIGRATIONS_ON_BOOT: 'true' }).RUN_MIGRATIONS_ON_BOOT).toBe(true);
     expect(() => parse({ RUN_MIGRATIONS_ON_BOOT: 'yes' })).toThrow(/RUN_MIGRATIONS_ON_BOOT/);
+  });
+
+  it('builds links from APP_URL, falling back to the first CORS origin', () => {
+    expect(parse({ CORS_ORIGINS: 'https://web.example.com' }).APP_URL).toBe(
+      'https://web.example.com',
+    );
+    expect(parse({ APP_URL: 'https://app.example.com/' }).APP_URL).toBe('https://app.example.com');
+  });
+
+  it('treats an empty SMTP_URL as unset and rejects other protocols', () => {
+    expect(parse({ SMTP_URL: '' }).SMTP_URL).toBeUndefined();
+    expect(() => parse({ SMTP_URL: 'https://mail.example.com' })).toThrow(/SMTP_URL/);
   });
 
   it('limits the pool size', () => {

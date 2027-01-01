@@ -1,4 +1,4 @@
-import type { AuthSession, LoginRequest, MeResponse, RegisterOrgRequest } from '@workhub/shared';
+import type { LoginRequest, MeResponse, RegisterOrgRequest } from '@workhub/shared';
 import { randomUUID } from 'node:crypto';
 import type { AccessTokens } from '../../common/auth/access-token';
 import {
@@ -6,27 +6,23 @@ import {
   InvalidCredentialsError,
   UnauthorizedError,
 } from '../../common/errors/app-error';
-import { createUnitOfWork, type DbExecutor } from '../../common/unit-of-work';
+import { createUnitOfWork } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
 import { createTenantContext, setTenantContext } from '../../db/tenant-context';
 import { createMemberRepository } from '../members';
 import { createOrganizationWithUniqueSlug } from '../organizations';
 import { createDefaultRoles } from '../roles';
 import { listMemberships } from '../tenancy';
-import { createUserRepository, type UserRow } from '../users';
+import { createUserRepository } from '../users';
 import { hashPassword, verifyPassword } from './password';
-import { generateRefreshToken, hashRefreshToken } from './refresh-token';
+import { hashRefreshToken } from './refresh-token';
 import { createRefreshTokenRepository } from './refresh-token.repository';
-
-export interface ClientInfo {
-  userAgent: string | null;
-  ip: string | null;
-}
-
-export interface IssuedSession {
-  session: AuthSession;
-  refreshToken: string;
-}
+import {
+  createSessionIssuer,
+  toAuthUser,
+  type ClientInfo,
+  type IssuedSession,
+} from './session-issuer';
 
 export interface AuthServiceOptions {
   db: Database;
@@ -34,36 +30,10 @@ export interface AuthServiceOptions {
   refreshTtlDays: number;
 }
 
-const toAuthUser = (user: UserRow) => ({ id: user.id, email: user.email, fullName: user.fullName });
-
 export function createAuthService({ db, accessTokens, refreshTtlDays }: AuthServiceOptions) {
   const unitOfWork = createUnitOfWork(db);
   const { withUser } = createTenantContext(db);
-
-  async function issueSession(
-    executor: DbExecutor,
-    user: UserRow,
-    familyId: string,
-    client: ClientInfo,
-  ): Promise<IssuedSession & { tokenId: string }> {
-    const refreshToken = generateRefreshToken();
-    const tokenId = await createRefreshTokenRepository(executor).create({
-      userId: user.id,
-      familyId,
-      tokenHash: hashRefreshToken(refreshToken),
-      ttlDays: refreshTtlDays,
-      ...client,
-    });
-    return {
-      tokenId,
-      refreshToken,
-      session: {
-        accessToken: accessTokens.sign(user.id),
-        expiresInSeconds: accessTokens.ttlSeconds,
-        user: toAuthUser(user),
-      },
-    };
-  }
+  const issueSession = createSessionIssuer({ accessTokens, refreshTtlDays });
 
   return {
     async registerOrganization(
