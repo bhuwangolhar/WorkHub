@@ -30,6 +30,7 @@ describe('API documentation', () => {
       '/api/v1/orgs/{orgId}/attendance/check-in',
       '/api/v1/orgs/{orgId}/attendance/check-out',
       '/api/v1/orgs/{orgId}/attendance/report',
+      '/api/v1/orgs/{orgId}/attendance/report.csv',
       '/api/v1/orgs/{orgId}/attendance/today',
       '/api/v1/orgs/{orgId}/attendance/{recordId}',
       '/api/v1/orgs/{orgId}/audit-logs',

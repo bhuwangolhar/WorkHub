@@ -170,6 +170,44 @@ describe('who sees what', () => {
   });
 });
 
+describe('CSV export', () => {
+  const download = (query: string, as: string) =>
+    api.call('get', path(`/report.csv${query}`), { as });
+
+  it('sends one row per member in scope, as an attachment', async () => {
+    await insertDay('employee', '2026-03-02');
+    await insertDay('admin', '2026-03-02');
+    const res = await download('?month=2026-03&scope=all', owner);
+
+    expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(res.headers['content-disposition']).toBe('attachment; filename=attendance-2026-03.csv');
+    expect(res.text.charCodeAt(0)).toBe(0xfeff);
+    const lines = res.text.slice(1).trim().split('\n');
+    expect(lines).toEqual([
+      'Member,Days present,Days completed,Total hours,Sessions over 16 hours',
+      'Acme Corp admin,1,1,8.50,0',
+      'Acme Corp employee,1,1,8.50,0',
+    ]);
+  });
+
+  it('neutralises a name that a spreadsheet would run as a formula', async () => {
+    await database.pool.query('update users set full_name = $1 where email = $2', [
+      '=HYPERLINK("http://evil.example")',
+      employee,
+    ]);
+    await insertDay('employee', '2026-03-02');
+    const res = await download('?month=2026-03', employee);
+    expect(res.text).toContain("'=HYPERLINK");
+    expect(res.text).not.toContain('\n=HYPERLINK');
+  });
+
+  it('applies the same scope rules as the report', async () => {
+    const res = await download('?month=2026-03&scope=all', employee);
+    expect(res.status).toBe(403);
+    expect(res.headers['content-type']).toContain('application/json');
+  });
+});
+
 describe('admin correction', () => {
   const correct = (id: string, body: object, as = admin) =>
     api.call('patch', path(`/${id}`), { as, body });

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { TenantGuards, TenantHandler } from '../tenancy';
+import { streamReportCsv } from './attendance.csv';
 import { correctInput, listInput, reportInput } from './attendance.schemas';
 import {
   checkIn,
@@ -29,6 +30,11 @@ const report: TenantHandler = async ({ context, tx, req }) => ({
   body: await monthlyReport(tx, context, reportInput.data(req).query),
 });
 
+const reportCsv: TenantHandler = async ({ context, tx, req }) => {
+  const data = await monthlyReport(tx, context, reportInput.data(req).query);
+  return { stream: (res) => streamReportCsv(res, data) };
+};
+
 const correct: TenantHandler = async ({ context, tx, req }) => {
   const { params, body } = correctInput.data(req);
   return { body: await correctAttendance(tx, context, params.recordId, body) };
@@ -40,6 +46,7 @@ export function createAttendanceRouter(guards: TenantGuards): Router {
   // Which permission a read needs depends on its scope, so the service decides.
   router.get('/', listInput, guards.requireMember(list));
   router.get('/report', reportInput, guards.requireMember(report));
+  router.get('/report.csv', reportInput, guards.requireMember(reportCsv));
   router.get('/today', guards.requirePermission('attendance:read_own', readToday));
   router.post('/check-in', guards.requirePermission('attendance:read_own', startSession));
   router.post('/check-out', guards.requirePermission('attendance:read_own', endSession));
