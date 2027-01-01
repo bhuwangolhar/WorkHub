@@ -3,6 +3,7 @@ import {
   BookUser,
   Building2,
   LayoutDashboard,
+  Clock,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -21,6 +22,7 @@ export interface NavItem {
 /** Each feature step adds its own entry here. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '', icon: LayoutDashboard },
+  { label: 'Attendance', to: 'attendance', icon: Clock, permission: 'attendance:read_own' },
   { label: 'Members', to: 'members', icon: Users, permission: 'members:read' },
   { label: 'Directory', to: 'directory', icon: BookUser },
   { label: 'Departments', to: 'departments', icon: Building2, permission: 'departments:manage' },

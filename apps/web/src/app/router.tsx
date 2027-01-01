@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
+import { AttendancePage } from '@/features/attendance/pages/AttendancePage';
 import { AuditLogPage } from '@/features/audit/pages/AuditLogPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage';
@@ -48,6 +49,7 @@ export const routes: RouteObject[] = [
         element: <AppShell />,
         children: [
           { index: true, element: <DashboardPage /> },
+          { path: 'attendance', element: <AttendancePage /> },
           { path: 'members', element: <MembersPage /> },
           { path: 'directory', element: <DirectoryPage /> },
           { path: 'directory/:memberId', element: <ProfilePage /> },

@@ -293,6 +293,9 @@ Assert-That ($everyone.Status -eq 403) 'an employee cannot see everyone'
 $month = $mine.Data.items[0].workDate.Substring(0, 7)
 $report = Invoke-Api "orgs/$acmeId/attendance/report?month=$month&scope=all" $acmeOwner
 Assert-That ($report.Data.items.Count -ge 1) 'the owner gets the monthly report'
+$csv = Invoke-WebRequest -UseBasicParsing -Uri "$WebUrl/api/v1/orgs/$acmeId/attendance/report.csv?month=$month&scope=all" `
+  -Headers @{ Authorization = "Bearer $acmeOwner" }
+Assert-That ("$($csv.Headers['Content-Type'])" -match 'text/csv') 'the report downloads as CSV'
 $foreignAttendance = Invoke-Api "orgs/$acmeId/attendance?scope=all" $globexOwner
 Assert-That ($foreignAttendance.Status -eq 404) 'another tenant cannot read attendance'
 
