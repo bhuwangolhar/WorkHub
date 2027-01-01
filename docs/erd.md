@@ -1,4 +1,4 @@
-# Data model (Steps 9-14)
+# Data model (Steps 9-16)
 
 ```mermaid
 erDiagram
@@ -12,6 +12,11 @@ erDiagram
   organizations ||--o{ invitations : "has"
   roles ||--o{ invitations : "offered by"
   org_members |o--o{ invitations : "sends"
+  organizations ||--o{ departments : "has"
+  org_members |o--o{ departments : "heads"
+  org_members ||--o| member_profiles : "described by"
+  departments |o--o{ member_profiles : "contains"
+  org_members |o--o{ member_profiles : "manages"
 
   users {
     uuid id PK
@@ -62,6 +67,22 @@ erDiagram
     timestamptz accepted_at
     timestamptz revoked_at
   }
+  departments {
+    uuid id PK
+    uuid org_id FK
+    citext name "unique per org"
+    uuid head_member_id FK
+  }
+  member_profiles {
+    uuid member_id PK
+    uuid org_id FK
+    text job_title
+    uuid department_id FK
+    uuid manager_member_id FK
+    text phone
+    date date_of_joining
+    text employment_type
+  }
 ```
 
 `created_at` and `updated_at` are omitted from the diagram. `app_metadata` is infrastructure and unrelated to the domain.
@@ -76,9 +97,11 @@ erDiagram
 | role_permissions | Tenant                                  | `org_id`      |
 | org_members      | Tenant                                  | `org_id`      |
 | invitations      | Tenant                                  | `org_id`      |
+| departments      | Tenant                                  | `org_id`      |
+| member_profiles  | Tenant                                  | `org_id`      |
 | refresh_tokens   | Global: belongs to a user               | none          |
 
-`member_directory` is a `security_invoker` view over `org_members`, `users` and `roles`, used by the member list.
+`member_directory` is a `security_invoker` view over members, users, roles, profiles and departments, used by the member list and directory. References between tenant tables are composite `(org_id, id)` foreign keys; deleting the parent clears only the reference column.
 
 Row-Level Security is enabled and forced on every tenant table (see [ADR-001](decisions/ADR-001-tenant-isolation.md)).
 

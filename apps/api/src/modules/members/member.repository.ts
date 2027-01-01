@@ -1,5 +1,5 @@
-import type { ListMembersQuery, MemberSort, MemberStatus } from '@workhub/shared';
-import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import type { DirectoryQuery, ListMembersQuery, MemberSort, MemberStatus } from '@workhub/shared';
+import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../../common/unit-of-work';
 import { memberDirectory, orgMembers } from './member.schema';
 
@@ -116,6 +116,50 @@ export function createMemberRepository(db: DbExecutor) {
       await db.delete(orgMembers).where(inOrg(orgId, memberId));
     },
 
+    /** Active members only, by name. */
+    async searchColleagues(orgId: string, query: DirectoryQuery) {
+      const pattern = query.search ? containsPattern(query.search) : undefined;
+      const filters = and(
+        eq(memberDirectory.orgId, orgId),
+        eq(memberDirectory.status, 'active'),
+        query.department ? eq(memberDirectory.departmentId, query.department) : undefined,
+        pattern
+          ? or(
+              ilike(memberDirectory.fullName, pattern),
+              ilike(memberDirectory.email, pattern),
+              ilike(memberDirectory.jobTitle, pattern),
+            )
+          : undefined,
+      );
+      const rows = await db
+        .select()
+        .from(memberDirectory)
+        .where(filters)
+        .orderBy(...orderFor('name'))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize);
+      const totals = await db.select({ total: count() }).from(memberDirectory).where(filters);
+      return { rows, total: totals[0]?.total ?? 0 };
+    },
+
+    async countByDepartment(orgId: string): Promise<Map<string | null, number>> {
+      const rows = await db
+        .select({ departmentId: memberDirectory.departmentId, total: count() })
+        .from(memberDirectory)
+        .where(and(eq(memberDirectory.orgId, orgId), eq(memberDirectory.status, 'active')))
+        .groupBy(memberDirectory.departmentId);
+      return new Map(rows.map((row) => [row.departmentId, row.total]));
+    },
+
+    async findNames(orgId: string, memberIds: string[]): Promise<Map<string, string>> {
+      if (memberIds.length === 0) return new Map();
+      const rows = await db
+        .select({ id: memberDirectory.id, fullName: memberDirectory.fullName })
+        .from(memberDirectory)
+        .where(and(eq(memberDirectory.orgId, orgId), inArray(memberDirectory.id, memberIds)));
+      return new Map(rows.map((row) => [row.id, row.fullName]));
+    },
+
     async findDirectoryEntry(orgId: string, memberId: string): Promise<MemberRow | undefined> {
       const rows = await db
         .select()
@@ -130,6 +174,7 @@ export function createMemberRepository(db: DbExecutor) {
         eq(memberDirectory.orgId, orgId),
         query.role ? eq(memberDirectory.roleName, query.role) : undefined,
         query.status ? eq(memberDirectory.status, query.status) : undefined,
+        query.department ? eq(memberDirectory.departmentId, query.department) : undefined,
         pattern
           ? or(ilike(memberDirectory.fullName, pattern), ilike(memberDirectory.email, pattern))
           : undefined,

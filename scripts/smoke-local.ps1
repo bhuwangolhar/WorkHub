@@ -221,6 +221,26 @@ Assert-That ($foreign.Status -eq 404) 'another tenant cannot remove the member'
 $removed = Invoke-Api "orgs/$acmeId/members/$newId" $acmeOwner -Method 'Delete'
 Assert-That ($removed.Status -eq 204) 'the owner can remove the member'
 
+# --- Departments, profiles and directory ---
+$departmentName = "Smoke $([guid]::NewGuid().ToString('N').Substring(0, 8))"
+$department = Invoke-Api "orgs/$acmeId/departments" $acmeOwner -Method 'Post' `
+  -Body @{ name = $departmentName }
+Assert-That ($department.Status -eq 201) 'the owner can create a department'
+
+$directory = Invoke-Api "orgs/$acmeId/directory?search=employee@acme.example" $acmeEmployee
+Assert-That ($directory.Data.total -eq 1) 'any member can search the directory'
+$employeeId = $directory.Data.items[0].memberId
+
+$assigned = Invoke-Api "orgs/$acmeId/members/$employeeId/profile" $acmeOwner -Method 'Patch' `
+  -Body @{ departmentId = $department.Data.id }
+Assert-That ($assigned.Data.departmentName -eq $departmentName) 'a member can be assigned to it'
+
+$foreignProfile = Invoke-Api "orgs/$globexId/members/$employeeId/profile" $globexOwner
+Assert-That ($foreignProfile.Status -eq 404) 'another tenant cannot read the profile'
+
+$deleted = Invoke-Api "orgs/$acmeId/departments/$($department.Data.id)" $acmeOwner -Method 'Delete'
+Assert-That ($deleted.Status -eq 204) 'the department can be deleted'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

@@ -17,6 +17,8 @@ const TENANT_TABLES = [
   { table: 'role_permissions', column: 'org_id' },
   { table: 'org_members', column: 'org_id' },
   { table: 'invitations', column: 'org_id' },
+  { table: 'departments', column: 'org_id' },
+  { table: 'member_profiles', column: 'org_id' },
 ] as const;
 
 interface Tenant {
@@ -79,6 +81,11 @@ const insertInto: Record<(typeof TENANT_TABLES)[number]['table'], () => SQL> = {
   invitations: () =>
     sql`insert into invitations (org_id, email, role_id, token_hash, expires_at)
         values (${globex.orgId}, 'intruder@example.com', ${globex.roleId}, ${'f'.repeat(64)}, now())`,
+  departments: () =>
+    sql`insert into departments (org_id, name) values (${globex.orgId}, 'Intruders')`,
+  member_profiles: () =>
+    sql`insert into member_profiles (org_id, member_id)
+        values (${globex.orgId}, gen_random_uuid())`,
 };
 
 const rlsViolation = { cause: { code: '42501' } };

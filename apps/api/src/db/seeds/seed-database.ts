@@ -1,8 +1,10 @@
 import { SYSTEM_ROLES } from '@workhub/shared';
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from '../../modules/auth';
+import { createDepartmentRepository } from '../../modules/departments';
 import { createMemberRepository } from '../../modules/members';
 import { createOrganizationRepository } from '../../modules/organizations';
+import { createProfileRepository } from '../../modules/profiles';
 import { createDefaultRoles } from '../../modules/roles';
 import { createSystemRepository } from '../../modules/system';
 import { listMemberships } from '../../modules/tenancy';
@@ -21,6 +23,50 @@ export const DEMO_ORGANIZATIONS = [
 export const DEMO_PASSWORD = 'workhub-demo-2026';
 
 export const demoEmail = (role: string, slug: string) => `${role}@${slug}.example`;
+
+/** Adds what is missing and never overwrites what a visitor has since changed. */
+async function seedPeople(tx: DbExecutor, orgId: string) {
+  const members = createMemberRepository(tx);
+  const departments = createDepartmentRepository(tx);
+  const profiles = createProfileRepository(tx);
+  const users = createUserRepository(tx);
+  const slug = (await createOrganizationRepository(tx).findById(orgId))?.slug ?? '';
+
+  async function memberId(role: string) {
+    const user = await users.findByEmail(demoEmail(role, slug));
+    const member = user && (await members.findByUser(orgId, user.id));
+    return member?.id;
+  }
+
+  const ids = new Map<string, string>();
+  for (const [name, headRole] of [
+    ['Engineering', 'manager'],
+    ['People', 'admin'],
+  ] as const) {
+    const head = (await memberId(headRole)) ?? null;
+    const row =
+      (await departments.findByName(orgId, name)) ??
+      (await departments.create({ orgId, name, headMemberId: head }));
+    if (row) ids.set(name, row.id);
+  }
+
+  const people = [
+    ['owner', 'Founder', undefined, undefined],
+    ['admin', 'HR Lead', 'People', 'owner'],
+    ['manager', 'Engineering Manager', 'Engineering', 'owner'],
+    ['employee', 'Software Engineer', 'Engineering', 'manager'],
+  ] as const;
+  for (const [role, jobTitle, department, managerRole] of people) {
+    const id = await memberId(role);
+    if (!id) continue;
+    await profiles.createIfMissing(orgId, id, {
+      jobTitle,
+      departmentId: department ? (ids.get(department) ?? null) : null,
+      managerMemberId: managerRole ? ((await memberId(managerRole)) ?? null) : null,
+      employmentType: 'full_time',
+    });
+  }
+}
 
 /**
  * Idempotent: safe to run any number of times. It obeys Row-Level Security like the app does, so
@@ -66,6 +112,7 @@ export async function seedDatabase(db: Database): Promise<void> {
         const userId = await ensureUser(tx, demoEmail(role, demo.slug), `${demo.name} ${role}`);
         await createMemberRepository(tx).add({ orgId, userId, roleId: roleIds[role] });
       }
+      await seedPeople(tx, orgId);
     });
   }
 
