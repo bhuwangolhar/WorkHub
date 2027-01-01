@@ -63,4 +63,9 @@ export const memberDirectory = pgView('member_directory', {
   roleName: text('role_name').notNull(),
   status: text('status', { enum: ['active', 'deactivated'] }).notNull(),
   joinedAt: timestamptz('joined_at').notNull(),
+  jobTitle: text('job_title'),
+  departmentId: uuid('department_id'),
+  departmentName: text('department_name'),
+  managerMemberId: uuid('manager_member_id'),
+  managerName: text('manager_name'),
 }).existing();

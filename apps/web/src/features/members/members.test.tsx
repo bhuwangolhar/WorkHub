@@ -33,6 +33,7 @@ const base = (permissions?: Parameters<typeof signedIn>[0]) => ({
   ...signedIn(permissions),
   [list()]: () => json(200, page([asha, ravi])),
   [`GET ${INVITATIONS}`]: () => json(200, { items: [] }),
+  [`GET /api/v1/orgs/${ORG_ID}/departments`]: () => json(200, { items: [] }),
 });
 
 const roleOf = (name: string) => screen.getByLabelText<HTMLSelectElement>(`Role of ${name}`);

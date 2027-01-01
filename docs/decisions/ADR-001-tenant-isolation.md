@@ -29,6 +29,11 @@ All organizations share one schema. One query that forgets `WHERE org_id = ...` 
 - Every member change first locks the active owner rows. Two owners can't demote each other at once, and since nobody changes their own membership, an owner always remains.
 - An invitation is checked again when accepted: it stops working if its sender was removed, deactivated or lost the right to send it.
 
+## References and reporting lines
+
+- Foreign key checks ignore Row-Level Security, so every reference between tenant tables includes `org_id`. That is what stops a profile pointing at another tenant's department or manager.
+- A manager change takes a per-organization advisory lock and then walks the chain, so two changes at once can't create a loop.
+
 ## Known limitation
 
 The person who creates an invitation sees the link, so they could accept it for an address they don't own. Email verification (Step 25) addresses this.

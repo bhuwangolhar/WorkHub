@@ -26,10 +26,14 @@ describe('API documentation', () => {
       '/api/v1/invitations/preview',
       '/api/v1/me/orgs',
       '/api/v1/orgs/{orgId}',
+      '/api/v1/orgs/{orgId}/departments',
+      '/api/v1/orgs/{orgId}/departments/{departmentId}',
+      '/api/v1/orgs/{orgId}/directory',
       '/api/v1/orgs/{orgId}/invitations',
       '/api/v1/orgs/{orgId}/invitations/{invitationId}',
       '/api/v1/orgs/{orgId}/members',
       '/api/v1/orgs/{orgId}/members/{memberId}',
+      '/api/v1/orgs/{orgId}/members/{memberId}/profile',
       '/api/v1/system/metadata/{key}',
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(

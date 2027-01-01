@@ -14,6 +14,7 @@ export function fetchMembers(orgId: string, query: ListMembersQuery, signal: Abo
   if (query.search) params.set('search', query.search);
   if (query.role) params.set('role', query.role);
   if (query.status) params.set('status', query.status);
+  if (query.department) params.set('department', query.department);
   params.set('sort', query.sort);
   params.set('page', String(query.page));
   params.set('pageSize', String(query.pageSize));

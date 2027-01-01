@@ -57,6 +57,13 @@
       "when": 1798520528109,
       "tag": "0007_brown_galactus",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798609644359,
+      "tag": "0008_futuristic_obadiah_stane",
+      "breakpoints": true
     }
   ]
 }

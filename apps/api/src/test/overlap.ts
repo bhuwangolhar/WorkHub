@@ -1,14 +1,18 @@
 import type { Pool } from 'pg';
 
 /**
- * Makes two requests overlap for certain. Writes to org_members are held back (reads and row
+ * Makes two requests overlap for certain. Writes to one table are held back (reads and row
  * locks still work) until both requests are waiting on a lock, then both are released.
  */
-export async function runOverlapping<T>(pool: Pool, start: () => Promise<T>[]): Promise<T[]> {
+export async function runOverlapping<T>(
+  pool: Pool,
+  start: () => Promise<T>[],
+  table: 'org_members' | 'member_profiles' = 'org_members',
+): Promise<T[]> {
   const gate = await pool.connect();
   try {
     await gate.query('begin');
-    await gate.query('lock table org_members in share mode');
+    await gate.query(`lock table ${table} in share mode`);
     const running = Promise.all(start());
 
     for (let attempt = 0; ; attempt += 1) {

@@ -1,5 +1,7 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import {
+  directoryQuerySchema,
+  directoryResponseSchema,
   errorResponseSchema,
   listMembersQuerySchema,
   memberListResponseSchema,
@@ -21,6 +23,20 @@ const failures = {
 };
 
 export function registerMemberPaths(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/orgs/{orgId}/directory',
+    tags: ['Directory'],
+    summary: 'Active colleagues, searchable (any member)',
+    security,
+    request: { params: orgParams, query: directoryQuerySchema },
+    responses: {
+      200: { description: 'One page', ...jsonContent(directoryResponseSchema) },
+      400: failures[400],
+      401: failures[401],
+      404: failures[404],
+    },
+  });
   registry.registerPath({
     method: 'get',
     path: '/api/v1/orgs/{orgId}/members',

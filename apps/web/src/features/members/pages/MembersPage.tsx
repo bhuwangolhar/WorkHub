@@ -44,11 +44,11 @@ function Members({ organization }: { organization: Organization }) {
     if (pageIsGone) update({ page: lastPage });
   }, [pageIsGone, lastPage, update]);
 
-  const filtered = Boolean(query.search || query.role || query.status);
+  const filtered = Boolean(query.search || query.role || query.status || query.department);
 
   return (
     <>
-      <MemberFilters query={query} onChange={update} />
+      <MemberFilters orgId={organization.id} query={query} onChange={update} />
       {isPending && <p role="status">Loading members...</p>}
       {error && (
         <div className="space-y-2">

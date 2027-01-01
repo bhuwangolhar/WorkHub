@@ -1,5 +1,12 @@
 import type { Permission } from '@workhub/shared';
-import { LayoutDashboard, Settings, Users, type LucideIcon } from 'lucide-react';
+import {
+  BookUser,
+  Building2,
+  LayoutDashboard,
+  Settings,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -13,5 +20,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '', icon: LayoutDashboard },
   { label: 'Members', to: 'members', icon: Users, permission: 'members:read' },
+  { label: 'Directory', to: 'directory', icon: BookUser },
+  { label: 'Departments', to: 'departments', icon: Building2, permission: 'departments:manage' },
   { label: 'Settings', to: 'settings', icon: Settings, permission: 'org:update' },
 ];
