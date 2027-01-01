@@ -18,6 +18,7 @@ import { createHealthModule, type ReadinessCheck } from './modules/health';
 import { createInvitationModule } from './modules/invitations';
 import { createDirectoryRouter, createMemberRouter } from './modules/members';
 import { createProfileRouter } from './modules/profiles';
+import { createRoleRouter } from './modules/roles';
 import { createOrganizationRouter } from './modules/organizations';
 import { createSystemModule } from './modules/system';
 import { createMyOrganizationsRouter, createTenantGuards } from './modules/tenancy';
@@ -80,6 +81,7 @@ export function createApp({
     );
     app.use('/api/v1/orgs/:orgId/directory', authenticated, createDirectoryRouter(guards));
     app.use('/api/v1/orgs/:orgId/departments', authenticated, createDepartmentRouter(guards));
+    app.use('/api/v1/orgs/:orgId/roles', authenticated, createRoleRouter(guards));
     app.use('/api/v1/orgs/:orgId/invitations', authenticated, invitations.organizationRouter);
     app.use('/api/v1/invitations', invitations.publicRouter);
     app.use('/api/v1/system', createSystemModule(db));

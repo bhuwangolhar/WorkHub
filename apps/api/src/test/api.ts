@@ -7,7 +7,7 @@ import { demoEmail, seedDatabase } from '../db/seeds/seed-database';
 import type { createTestDatabase } from './database';
 import { buildSilentLogger, buildTestEnv } from './helpers';
 
-export type Method = 'get' | 'post' | 'patch' | 'delete';
+export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 /** The app running as workhub_app, with a fake mailbox, plus shortcuts for the demo accounts. */
 export function createApiHarness(database: ReturnType<typeof createTestDatabase>) {

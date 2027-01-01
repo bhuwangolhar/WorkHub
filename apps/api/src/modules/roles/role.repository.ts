@@ -27,6 +27,22 @@ export function createRoleRepository(db: DbExecutor) {
       return row.id;
     },
 
+    /** Holds the role row until commit, so two edits of one role take turns. */
+    async lockById(orgId: string, roleId: string): Promise<boolean> {
+      const rows = await db
+        .select({ id: roles.id })
+        .from(roles)
+        .where(and(eq(roles.orgId, orgId), eq(roles.id, roleId)))
+        .for('update');
+      return rows.length > 0;
+    },
+
+    async removeAllPermissions(orgId: string, roleId: string): Promise<void> {
+      await db
+        .delete(rolePermissions)
+        .where(and(eq(rolePermissions.orgId, orgId), eq(rolePermissions.roleId, roleId)));
+    },
+
     async addPermissions(
       orgId: string,
       roleId: string,

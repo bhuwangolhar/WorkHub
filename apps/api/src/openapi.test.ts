@@ -34,6 +34,8 @@ describe('API documentation', () => {
       '/api/v1/orgs/{orgId}/members',
       '/api/v1/orgs/{orgId}/members/{memberId}',
       '/api/v1/orgs/{orgId}/members/{memberId}/profile',
+      '/api/v1/orgs/{orgId}/roles',
+      '/api/v1/orgs/{orgId}/roles/{roleId}/permissions',
       '/api/v1/system/metadata/{key}',
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(

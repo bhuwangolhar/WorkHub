@@ -1,8 +1,10 @@
-import type {
-  ListMembersQuery,
-  Member,
-  MemberListResponse,
-  UpdateMemberRequest,
+import {
+  isWithin,
+  type ListMembersQuery,
+  type Member,
+  type MemberListResponse,
+  type Permission,
+  type UpdateMemberRequest,
 } from '@workhub/shared';
 import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import type { DbExecutor } from '../../common/unit-of-work';
@@ -12,6 +14,7 @@ import { createMemberRepository, type MemberRow } from './member.repository';
 interface Actor {
   orgId: string;
   memberId: string;
+  permissions: ReadonlySet<Permission>;
 }
 
 const memberNotFound = () => new NotFoundError('Member not found');
@@ -59,6 +62,16 @@ async function authorizeChange(db: DbExecutor, actor: Actor, memberId: string, n
   const touchesOwner = target.roleId === ownerRoleId || newRole === 'owner';
   if (touchesOwner && !owners.has(actor.memberId)) {
     throw new ForbiddenError('Only an owner can do this');
+  }
+  // Neither the member's current role nor the new one may exceed what the actor can do.
+  const roles = createRoleRepository(db);
+  const current = await roles.findWithPermissions(actor.orgId, target.roleId);
+  const nextId = newRole ? await roles.findIdByName(actor.orgId, newRole) : undefined;
+  const next = nextId ? await roles.findWithPermissions(actor.orgId, nextId) : undefined;
+  for (const role of [current, next]) {
+    if (role && !isWithin(role.permissions, actor.permissions)) {
+      throw new ForbiddenError('That role can do things you cannot');
+    }
   }
   return target;
 }

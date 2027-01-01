@@ -1,4 +1,10 @@
-import type { CreateInvitationRequest, Invitation, InvitationListResponse } from '@workhub/shared';
+import {
+  isWithin,
+  type CreateInvitationRequest,
+  type Invitation,
+  type InvitationListResponse,
+  type Permission,
+} from '@workhub/shared';
 import { generateOpaqueToken, hashOpaqueToken } from '../../common/auth/opaque-token';
 import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import type { DbExecutor } from '../../common/unit-of-work';
@@ -13,6 +19,7 @@ interface Inviter {
   orgId: string;
   memberId: string;
   role: string;
+  permissions: ReadonlySet<Permission>;
 }
 
 function toDto(row: InvitationRow, role: string): Invitation {
@@ -43,6 +50,10 @@ export async function createInvitation(
   const organization = await createOrganizationRepository(db).findById(orgId);
   if (!roleId || !organization) throw new NotFoundError('Role not found');
 
+  const offered = await createRoleRepository(db).findWithPermissions(orgId, roleId);
+  if (!offered || !isWithin(offered.permissions, inviter.permissions)) {
+    throw new ForbiddenError('That role can do things you cannot');
+  }
   const repository = createInvitationRepository(db);
   await repository.revokeOpenByEmail(orgId, input.email);
   const token = generateOpaqueToken();
