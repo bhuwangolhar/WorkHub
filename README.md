@@ -58,6 +58,8 @@ The monthly report can be exported as CSV. Values that a spreadsheet would run a
 
 Admins define leave types with a yearly quota and a holiday calendar. Balances are created when a type is added or a member joins; for a new year, use **Allocate balances**. Working days exclude the organization's days off and holidays.
 
+A request is approved by the person's direct manager or anyone with approve-all rights, never by themselves (an owner excepted). Overlaps are refused by the database, and approvals lock the balance, so concurrent decisions can't spend the same days ([ADR-004](docs/decisions/ADR-004-leave-concurrency.md)).
+
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.

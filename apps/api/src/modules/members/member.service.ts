@@ -123,7 +123,7 @@ export async function removeMember(db: DbExecutor, actor: Actor, memberId: strin
     throw new AppError({
       statusCode: 409,
       code: ERROR_CODES.MEMBER_HAS_HISTORY,
-      message: 'This member has attendance records. Deactivate them instead.',
+      message: 'This member has attendance or leave records. Deactivate them instead.',
     });
   }
   await audit.record(db, actor, {

@@ -7,7 +7,7 @@ import type { Pool } from 'pg';
 export async function runOverlapping<T>(
   pool: Pool,
   start: () => Promise<T>[],
-  table: 'org_members' | 'member_profiles' = 'org_members',
+  table: 'org_members' | 'member_profiles' | 'leave_balances' | 'leave_requests' = 'org_members',
 ): Promise<T[]> {
   const gate = await pool.connect();
   try {

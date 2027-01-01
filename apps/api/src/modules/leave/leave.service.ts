@@ -130,11 +130,17 @@ export async function listBalances(
     throw new NotFoundError('Member not found');
   }
   const year = query.year ?? (await currentYear(db, viewer.orgId));
-  const rows = await createLeaveRepository(db).listBalances(viewer.orgId, memberId, year);
+  const repository = createLeaveRepository(db);
+  const rows = await repository.listBalances(viewer.orgId, memberId, year);
+  const pending = await repository.pendingByType(viewer.orgId, memberId, year);
   return {
     memberId,
     year,
-    items: rows.map((row) => ({ ...row, remainingDays: row.allocatedDays - row.usedDays })),
+    items: rows.map((row) => ({
+      ...row,
+      pendingDays: pending.get(row.leaveTypeId) ?? 0,
+      remainingDays: row.allocatedDays - row.usedDays,
+    })),
   };
 }
 

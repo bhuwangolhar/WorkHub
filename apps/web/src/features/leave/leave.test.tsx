@@ -10,6 +10,7 @@ const balance = {
   leaveTypeName: 'Casual',
   allocatedDays: 12,
   usedDays: 2.5,
+  pendingDays: 1,
   remainingDays: 9.5,
 };
 

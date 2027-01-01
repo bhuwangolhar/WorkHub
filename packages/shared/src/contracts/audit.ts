@@ -22,6 +22,9 @@ export const AUDIT_ACTIONS = [
   'leave.holiday_added',
   'leave.holiday_removed',
   'leave.balances_allocated',
+  'leave.request_approved',
+  'leave.request_rejected',
+  'leave.request_cancelled',
 ] as const;
 
 export const AUDIT_ENTITY_TYPES = [
@@ -33,6 +36,7 @@ export const AUDIT_ENTITY_TYPES = [
   'attendance',
   'leave_type',
   'holiday',
+  'leave_request',
 ] as const;
 
 export const auditLogQuerySchema = z

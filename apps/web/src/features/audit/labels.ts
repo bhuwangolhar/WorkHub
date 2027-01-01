@@ -23,6 +23,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   'leave.holiday_added': 'Added a holiday',
   'leave.holiday_removed': 'Removed a holiday',
   'leave.balances_allocated': 'Allocated leave balances',
+  'leave.request_approved': 'Approved leave',
+  'leave.request_rejected': 'Rejected leave',
+  'leave.request_cancelled': 'Cancelled leave',
 };
 
 export const ENTITY_LABELS: Record<AuditEntityType, string> = {
@@ -34,6 +37,7 @@ export const ENTITY_LABELS: Record<AuditEntityType, string> = {
   attendance: 'Attendance',
   leave_type: 'Leave type',
   holiday: 'Holiday',
+  leave_request: 'Leave request',
 };
 
 /** An action this build doesn't know yet is shown as the server sent it. */

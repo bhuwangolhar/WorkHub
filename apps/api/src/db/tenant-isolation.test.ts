@@ -24,6 +24,8 @@ const TENANT_TABLES = [
   { table: 'leave_types', column: 'org_id' },
   { table: 'leave_balances', column: 'org_id' },
   { table: 'holidays', column: 'org_id' },
+  { table: 'leave_requests', column: 'org_id' },
+  { table: 'leave_request_events', column: 'org_id' },
 ] as const;
 
 interface Tenant {
@@ -67,6 +69,19 @@ beforeAll(async () => {
        select org_id, id, '2026-01-01', '2026-01-01T04:00:00Z'
        from org_members where org_id = $1 limit 1`,
       [tenant.orgId],
+    );
+    await database.pool.query(
+      `with request as (
+         insert into leave_requests
+           (org_id, member_id, leave_type_id, start_date, end_date, days, reason)
+         select m.org_id, m.id, t.id, '2026-01-05', '2026-01-05', 1, 'Seeded'
+         from org_members m join leave_types t on t.org_id = m.org_id
+         where m.org_id = $1 limit 1
+         returning *
+       )
+       insert into leave_request_events (org_id, request_id, status, actor_member_id, actor_user_id)
+       select r.org_id, r.id, 'pending', r.member_id, $2 from request r`,
+      [tenant.orgId, tenant.ownerId],
     );
   }
 });
@@ -116,6 +131,16 @@ const insertInto: Record<(typeof TENANT_TABLES)[number]['table'], () => SQL> = {
   holidays: () =>
     sql`insert into holidays (org_id, holiday_date, name)
         values (${globex.orgId}, '2030-01-01', 'Intruder')`,
+  leave_requests: () =>
+    sql`insert into leave_requests
+          (org_id, member_id, leave_type_id, start_date, end_date, days, reason)
+        values (${globex.orgId}, gen_random_uuid(), gen_random_uuid(),
+                '2030-01-07', '2030-01-07', 1, 'Intruder')`,
+  leave_request_events: () =>
+    sql`insert into leave_request_events
+          (org_id, request_id, status, actor_member_id, actor_user_id)
+        values (${globex.orgId}, gen_random_uuid(), 'pending', gen_random_uuid(),
+                ${globex.ownerId})`,
 };
 
 const rlsViolation = { cause: { code: '42501' } };
@@ -171,7 +196,7 @@ describe('every tenant table', () => {
       const assignment = sql`${sql.identifier(column)} = ${sql.identifier(column)}`;
 
       // The audit log refuses both statements outright; its own tests cover that.
-      if (table === 'audit_logs') return;
+      if (table === 'audit_logs' || table === 'leave_request_events') return;
 
       const updated = await inAcme((tx) =>
         tx.execute(
