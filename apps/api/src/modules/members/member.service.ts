@@ -1,4 +1,5 @@
 import {
+  ERROR_CODES,
   isWithin,
   type ListMembersQuery,
   type Member,
@@ -6,7 +7,8 @@ import {
   type Permission,
   type UpdateMemberRequest,
 } from '@workhub/shared';
-import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
+import { AppError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
+import { isForeignKeyViolation } from '../../common/errors/db-errors';
 import type { DbExecutor } from '../../common/unit-of-work';
 import { audit, type AuditActor } from '../audit';
 import { createRoleRepository } from '../roles';
@@ -113,7 +115,17 @@ export async function updateMember(
 
 export async function removeMember(db: DbExecutor, actor: Actor, memberId: string) {
   const target = await authorizeChange(db, actor, memberId);
-  await createMemberRepository(db).remove(actor.orgId, memberId);
+  try {
+    await createMemberRepository(db).remove(actor.orgId, memberId);
+  } catch (error) {
+    // Work records point at the member without a cascade, so history can't be deleted by accident.
+    if (!isForeignKeyViolation(error)) throw error;
+    throw new AppError({
+      statusCode: 409,
+      code: ERROR_CODES.MEMBER_HAS_HISTORY,
+      message: 'This member has attendance records. Deactivate them instead.',
+    });
+  }
   await audit.record(db, actor, {
     action: 'member.removed',
     entityType: 'member',

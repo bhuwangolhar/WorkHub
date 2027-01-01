@@ -39,6 +39,10 @@ All organizations share one schema. One query that forgets `WHERE org_id = ...` 
 - `audit_logs` has the same tenant policy, and `UPDATE`, `DELETE` and `TRUNCATE` are revoked from `workhub_app`. The owner role can still change it, so this protects against the application, not against whoever holds the owner password.
 - Entries are written in the transaction that makes the change. `actor_member_id` has no foreign key, and `actor_user_id` keeps the actor's name after they are removed.
 
+## Attendance concurrency
+
+Two unique rules, one record per member per day and one open session per member, settle simultaneous check-ins in the database. Check-out is a single `UPDATE` of the open row. A correction locks its row, because it validates new times against the current ones.
+
 ## Known limitation
 
 The person who creates an invitation sees the link, so they could accept it for an address they don't own. Email verification (Step 25) addresses this.

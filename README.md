@@ -48,6 +48,10 @@ Compose runs [Mailpit](http://localhost:8025), which catches invitation emails. 
 
 Each organization has four roles. Owners and admins can edit what the others may do, within fixed limits: the owner role never changes, nobody edits their own role, and nobody can manage a role or a member that can do more than they can. Deleting the organization and billing stay with the owner.
 
+## Attendance
+
+Check-in and check-out use the database clock, and a session belongs to the date of its check-in in the organization's time zone. A forgotten check-out stays open until the person checks out or an admin corrects it, with a reason that is audited. Members with attendance records can be deactivated but not removed.
+
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.

@@ -277,6 +277,25 @@ if (Get-Command docker -ErrorAction SilentlyContinue) {
   Assert-That ($canRewrite -eq 'f') 'the app role cannot rewrite the audit log'
 }
 
+# --- Attendance ---
+# A session is one per day, so on a second run today these answer 409 instead.
+$started = Invoke-Api "orgs/$acmeId/attendance/check-in" $acmeEmployee -Method 'Post' -Body @{}
+Assert-That (@(201, 409) -contains $started.Status) 'an employee can check in'
+$ended = Invoke-Api "orgs/$acmeId/attendance/check-out" $acmeEmployee -Method 'Post' -Body @{}
+Assert-That (@(200, 409) -contains $ended.Status) 'and check out'
+$again = Invoke-Api "orgs/$acmeId/attendance/check-in" $acmeEmployee -Method 'Post' -Body @{}
+Assert-That ($again.Status -eq 409) 'a second session on the same day is refused'
+
+$mine = Invoke-Api "orgs/$acmeId/attendance" $acmeEmployee
+Assert-That ($mine.Data.total -ge 1) 'the employee sees their own attendance'
+$everyone = Invoke-Api "orgs/$acmeId/attendance?scope=all" $acmeEmployee
+Assert-That ($everyone.Status -eq 403) 'an employee cannot see everyone'
+$month = $mine.Data.items[0].workDate.Substring(0, 7)
+$report = Invoke-Api "orgs/$acmeId/attendance/report?month=$month&scope=all" $acmeOwner
+Assert-That ($report.Data.items.Count -ge 1) 'the owner gets the monthly report'
+$foreignAttendance = Invoke-Api "orgs/$acmeId/attendance?scope=all" $globexOwner
+Assert-That ($foreignAttendance.Status -eq 404) 'another tenant cannot read attendance'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

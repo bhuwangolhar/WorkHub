@@ -20,6 +20,7 @@ const TENANT_TABLES = [
   { table: 'departments', column: 'org_id' },
   { table: 'member_profiles', column: 'org_id' },
   { table: 'audit_logs', column: 'org_id' },
+  { table: 'attendance_records', column: 'org_id' },
 ] as const;
 
 interface Tenant {
@@ -58,6 +59,12 @@ beforeAll(async () => {
       "insert into audit_logs (org_id, action, entity_type) values ($1, 'auth.login', 'member')",
       [tenant.orgId],
     );
+    await database.pool.query(
+      `insert into attendance_records (org_id, member_id, work_date, check_in_at)
+       select org_id, id, '2026-01-01', '2026-01-01T04:00:00Z'
+       from org_members where org_id = $1 limit 1`,
+      [tenant.orgId],
+    );
   }
 });
 afterAll(() => database.close());
@@ -94,6 +101,9 @@ const insertInto: Record<(typeof TENANT_TABLES)[number]['table'], () => SQL> = {
   audit_logs: () =>
     sql`insert into audit_logs (org_id, action, entity_type)
         values (${globex.orgId}, 'auth.login', 'member')`,
+  attendance_records: () =>
+    sql`insert into attendance_records (org_id, member_id, work_date, check_in_at)
+        values (${globex.orgId}, gen_random_uuid(), '2026-01-01', now())`,
 };
 
 const rlsViolation = { cause: { code: '42501' } };
