@@ -3,6 +3,8 @@ import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { StatusPage } from '@/features/health/pages/StatusPage';
+import { AcceptInvitationPage } from '@/features/invitations/pages/AcceptInvitationPage';
+import { MembersPage } from '@/features/members/pages/MembersPage';
 import { SettingsPage } from '@/features/organizations/pages/SettingsPage';
 import { AppShell } from './layouts/AppShell';
 import { OrgRedirect } from './layouts/OrgRedirect';
@@ -25,6 +27,8 @@ export const routes: RouteObject[] = [
           { path: 'register', element: <RegisterPage /> },
         ],
       },
+      // Open to visitors and signed-in users alike.
+      { path: 'accept-invite', element: <AcceptInvitationPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
@@ -39,6 +43,7 @@ export const routes: RouteObject[] = [
         element: <AppShell />,
         children: [
           { index: true, element: <DashboardPage /> },
+          { path: 'members', element: <MembersPage /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
       },

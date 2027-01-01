@@ -1,5 +1,5 @@
 import type { Permission } from '@workhub/shared';
-import { LayoutDashboard, Settings, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Settings, Users, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -12,5 +12,6 @@ export interface NavItem {
 /** Each feature step adds its own entry here. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '', icon: LayoutDashboard },
+  { label: 'Members', to: 'members', icon: Users, permission: 'members:read' },
   { label: 'Settings', to: 'settings', icon: Settings, permission: 'org:update' },
 ];
