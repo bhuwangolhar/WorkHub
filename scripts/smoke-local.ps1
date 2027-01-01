@@ -263,6 +263,20 @@ Assert-That ($allowed.Status -eq 200) 'the new permission applies on the next re
 $restored = Invoke-Api $employeePath $acmeOwner -Method 'Put' -Body @{ permissions = $original }
 Assert-That ($restored.Status -eq 200) 'the role is put back'
 
+# --- Audit log ---
+$entries = Invoke-Api "orgs/$acmeId/audit-logs?action=role.permissions_changed" $acmeOwner
+Assert-That ($entries.Data.total -ge 1) 'the role changes above are in the audit log'
+$deletions = Invoke-Api "orgs/$acmeId/audit-logs?action=department.deleted" $acmeOwner
+Assert-That ($deletions.Data.total -ge 1) 'the department deletion is in the audit log'
+$noAudit = Invoke-Api "orgs/$acmeId/audit-logs" $acmeEmployee
+Assert-That ($noAudit.Status -eq 403) 'an employee cannot read the audit log'
+
+$pgOwner = Get-EnvValue 'POSTGRES_USER' 'work-hub'
+if (Get-Command docker -ErrorAction SilentlyContinue) {
+  $canRewrite = (docker compose exec -T postgres psql -U $pgOwner -d (Get-EnvValue 'POSTGRES_DB' 'work-hub') -tAc "select has_table_privilege('workhub_app', 'audit_logs', 'UPDATE') or has_table_privilege('workhub_app', 'audit_logs', 'DELETE')" | Out-String).Trim()
+  Assert-That ($canRewrite -eq 'f') 'the app role cannot rewrite the audit log'
+}
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

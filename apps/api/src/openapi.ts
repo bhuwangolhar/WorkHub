@@ -1,5 +1,6 @@
 import { OpenApiGeneratorV31, OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { registerAuthPaths } from './modules/auth';
+import { registerAuditPaths } from './modules/audit';
 import { registerDepartmentPaths } from './modules/departments';
 import { registerHealthPaths } from './modules/health';
 import { registerInvitationPaths } from './modules/invitations';
@@ -19,6 +20,7 @@ export function buildOpenApiDocument() {
   registerDepartmentPaths(registry);
   registerProfilePaths(registry);
   registerRolePaths(registry);
+  registerAuditPaths(registry);
   registerSystemPaths(registry);
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

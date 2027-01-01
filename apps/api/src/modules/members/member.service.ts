@@ -8,12 +8,11 @@ import {
 } from '@workhub/shared';
 import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import type { DbExecutor } from '../../common/unit-of-work';
+import { audit, type AuditActor } from '../audit';
 import { createRoleRepository } from '../roles';
 import { createMemberRepository, type MemberRow } from './member.repository';
 
-interface Actor {
-  orgId: string;
-  memberId: string;
+interface Actor extends AuditActor {
   permissions: ReadonlySet<Permission>;
 }
 
@@ -73,7 +72,7 @@ async function authorizeChange(db: DbExecutor, actor: Actor, memberId: string, n
       throw new ForbiddenError('That role can do things you cannot');
     }
   }
-  return target;
+  return { ...target, roleName: current?.name ?? 'unknown' };
 }
 
 export async function updateMember(
@@ -82,7 +81,7 @@ export async function updateMember(
   memberId: string,
   input: UpdateMemberRequest,
 ): Promise<Member> {
-  await authorizeChange(db, actor, memberId, input.role);
+  const target = await authorizeChange(db, actor, memberId, input.role);
   const members = createMemberRepository(db);
 
   const changes: Parameters<typeof members.update>[2] = {};
@@ -94,12 +93,31 @@ export async function updateMember(
   if (input.status) changes.status = input.status;
   await members.update(actor.orgId, memberId, changes);
 
+  const subject = { entityType: 'member', entityId: memberId } as const;
+  if (input.role && input.role !== target.roleName) {
+    await audit.record(db, actor, {
+      action: 'member.role_changed',
+      ...subject,
+      metadata: { from: target.roleName, to: input.role },
+    });
+  }
+  if (input.status && input.status !== target.status) {
+    const action = input.status === 'active' ? 'member.reactivated' : 'member.deactivated';
+    await audit.record(db, actor, { action, ...subject });
+  }
+
   const row = await members.findDirectoryEntry(actor.orgId, memberId);
   if (!row) throw memberNotFound();
   return toDto(row);
 }
 
 export async function removeMember(db: DbExecutor, actor: Actor, memberId: string) {
-  await authorizeChange(db, actor, memberId);
+  const target = await authorizeChange(db, actor, memberId);
   await createMemberRepository(db).remove(actor.orgId, memberId);
+  await audit.record(db, actor, {
+    action: 'member.removed',
+    entityType: 'member',
+    entityId: memberId,
+    metadata: { role: target.roleName },
+  });
 }

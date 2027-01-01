@@ -10,10 +10,10 @@ import {
 } from '@workhub/shared';
 import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import type { DbExecutor } from '../../common/unit-of-work';
+import { audit, type AuditActor } from '../audit';
 import { createRoleRepository, type RoleWithPermissions } from './role.repository';
 
-interface Actor {
-  orgId: string;
+interface Actor extends AuditActor {
   role: string;
   permissions: ReadonlySet<Permission>;
 }
@@ -70,5 +70,16 @@ export async function replaceRolePermissions(
 
   await repository.removeAllPermissions(actor.orgId, roleId);
   await repository.addPermissions(actor.orgId, roleId, [...wanted]);
+  if (changed.length > 0) {
+    await audit.record(db, actor, {
+      action: 'role.permissions_changed',
+      entityType: 'role',
+      entityId: roleId,
+      metadata: {
+        added: changed.filter((permission) => wanted.has(permission)),
+        removed: changed.filter((permission) => !wanted.has(permission)),
+      },
+    });
+  }
   return toDto(actor, { ...role, permissions: PERMISSIONS.filter((p) => wanted.has(p)) });
 }

@@ -1,6 +1,7 @@
 import type { Organization, Permission, UpdateOrganizationRequest } from '@workhub/shared';
 import { NotFoundError } from '../../common/errors/app-error';
 import type { DbExecutor } from '../../common/unit-of-work';
+import { audit, type AuditActor } from '../audit';
 import { createOrganizationRepository, type OrganizationRow } from './organization.repository';
 
 interface Viewer {
@@ -31,7 +32,7 @@ export async function getOrganization(db: DbExecutor, viewer: Viewer): Promise<O
 
 export async function updateOrganization(
   db: DbExecutor,
-  viewer: Viewer,
+  viewer: Viewer & AuditActor,
   input: UpdateOrganizationRequest,
 ): Promise<Organization> {
   const row = await createOrganizationRepository(db).update(viewer.orgId, {
@@ -39,5 +40,11 @@ export async function updateOrganization(
     workingDays: input.workingDays?.toSorted((a, b) => a - b),
   });
   if (!row) throw new NotFoundError('Organization not found');
+  await audit.record(db, viewer, {
+    action: 'organization.updated',
+    entityType: 'organization',
+    entityId: viewer.orgId,
+    metadata: { fields: Object.keys(input) },
+  });
   return toDto(row, viewer);
 }

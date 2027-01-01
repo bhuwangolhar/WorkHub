@@ -6,6 +6,7 @@ import {
 } from '@workhub/shared';
 import { AppError, NotFoundError } from '../../common/errors/app-error';
 import type { DbExecutor } from '../../common/unit-of-work';
+import { audit, type AuditActor } from '../audit';
 import { createMemberRepository } from '../members';
 import { createDepartmentRepository } from './department.repository';
 
@@ -53,23 +54,33 @@ async function readDepartment(db: DbExecutor, orgId: string, id: string): Promis
   return found;
 }
 
+const record = (
+  db: DbExecutor,
+  actor: AuditActor,
+  action: 'department.created' | 'department.updated' | 'department.deleted',
+  id: string,
+) => audit.record(db, actor, { action, entityType: 'department', entityId: id });
+
 export async function createDepartment(
   db: DbExecutor,
-  orgId: string,
+  actor: AuditActor,
   input: CreateDepartmentRequest,
 ): Promise<Department> {
+  const { orgId } = actor;
   await requireActiveHead(db, orgId, input.headMemberId);
   const row = await createDepartmentRepository(db).create({ orgId, ...input });
   if (!row) throw nameTaken();
+  await record(db, actor, 'department.created', row.id);
   return readDepartment(db, orgId, row.id);
 }
 
 export async function updateDepartment(
   db: DbExecutor,
-  orgId: string,
+  actor: AuditActor,
   id: string,
   input: UpdateDepartmentRequest,
 ): Promise<Department> {
+  const { orgId } = actor;
   const repository = createDepartmentRepository(db);
   if (!(await repository.findById(orgId, id))) throw new NotFoundError('Department not found');
   if (input.name !== undefined) {
@@ -82,12 +93,18 @@ export async function updateDepartment(
   if (input.name !== undefined) changes.name = input.name;
   if (input.headMemberId !== undefined) changes.headMemberId = input.headMemberId;
   await repository.update(orgId, id, changes);
+  await record(db, actor, 'department.updated', id);
   return readDepartment(db, orgId, id);
 }
 
 /** Members of a deleted department simply have none. */
-export async function deleteDepartment(db: DbExecutor, orgId: string, id: string): Promise<void> {
-  if (!(await createDepartmentRepository(db).remove(orgId, id))) {
+export async function deleteDepartment(
+  db: DbExecutor,
+  actor: AuditActor,
+  id: string,
+): Promise<void> {
+  if (!(await createDepartmentRepository(db).remove(actor.orgId, id))) {
     throw new NotFoundError('Department not found');
   }
+  await record(db, actor, 'department.deleted', id);
 }

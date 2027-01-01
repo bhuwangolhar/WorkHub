@@ -7,13 +7,12 @@ import {
 } from '@workhub/shared';
 import { AppError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import type { DbExecutor } from '../../common/unit-of-work';
+import { audit, type AuditActor } from '../audit';
 import { createDepartmentRepository } from '../departments';
 import { createMemberRepository } from '../members';
 import { createProfileRepository } from './profile.repository';
 
-interface Actor {
-  orgId: string;
-  memberId: string;
+interface Actor extends AuditActor {
   permissions: ReadonlySet<Permission>;
 }
 
@@ -94,5 +93,11 @@ export async function updateProfile(
   if (input.managerMemberId) await checkManager(db, orgId, memberId, input.managerMemberId);
 
   await createProfileRepository(db).upsert(orgId, memberId, Object.fromEntries(fields));
+  await audit.record(db, actor, {
+    action: 'profile.updated',
+    entityType: 'member',
+    entityId: memberId,
+    metadata: { fields: fields.map(([key]) => key) },
+  });
   return readProfile(db, actor, memberId);
 }

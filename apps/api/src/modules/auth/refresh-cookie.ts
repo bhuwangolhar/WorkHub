@@ -1,5 +1,4 @@
-import type { CookieOptions, Request, Response } from 'express';
-import type { ClientInfo } from './session-issuer';
+import type { CookieOptions, Response } from 'express';
 
 export const REFRESH_COOKIE = 'wh_refresh';
 
@@ -13,8 +12,4 @@ export const COOKIE_OPTIONS: CookieOptions = {
 
 export function setRefreshCookie(res: Response, token: string, ttlDays: number): void {
   res.cookie(REFRESH_COOKIE, token, { ...COOKIE_OPTIONS, maxAge: ttlDays * 24 * 60 * 60 * 1000 });
-}
-
-export function clientInfo(req: Request): ClientInfo {
-  return { userAgent: req.get('user-agent')?.slice(0, 255) ?? null, ip: req.ip ?? null };
 }

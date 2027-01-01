@@ -1,4 +1,4 @@
-# Data model (Steps 9-16)
+# Data model (Steps 9-18)
 
 ```mermaid
 erDiagram
@@ -17,6 +17,8 @@ erDiagram
   org_members ||--o| member_profiles : "described by"
   departments |o--o{ member_profiles : "contains"
   org_members |o--o{ member_profiles : "manages"
+  organizations ||--o{ audit_logs : "records"
+  users |o--o{ audit_logs : "acted in"
 
   users {
     uuid id PK
@@ -83,6 +85,19 @@ erDiagram
     date date_of_joining
     text employment_type
   }
+  audit_logs {
+    bigint id PK
+    uuid org_id FK
+    uuid actor_member_id "no FK: history survives removal"
+    uuid actor_user_id FK
+    text action
+    text entity_type
+    uuid entity_id
+    jsonb metadata "ids and names of fields, no personal data"
+    text ip
+    text user_agent
+    timestamptz created_at
+  }
 ```
 
 `created_at` and `updated_at` are omitted from the diagram. `app_metadata` is infrastructure and unrelated to the domain.
@@ -99,6 +114,7 @@ erDiagram
 | invitations      | Tenant                                  | `org_id`      |
 | departments      | Tenant                                  | `org_id`      |
 | member_profiles  | Tenant                                  | `org_id`      |
+| audit_logs       | Tenant, append-only                     | `org_id`      |
 | refresh_tokens   | Global: belongs to a user               | none          |
 
 `member_directory` is a `security_invoker` view over members, users, roles, profiles and departments, used by the member list and directory. References between tenant tables are composite `(org_id, id)` foreign keys; deleting the parent clears only the reference column.

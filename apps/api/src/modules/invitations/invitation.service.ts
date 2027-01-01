@@ -8,6 +8,7 @@ import {
 import { generateOpaqueToken, hashOpaqueToken } from '../../common/auth/opaque-token';
 import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import type { DbExecutor } from '../../common/unit-of-work';
+import { audit, type AuditActor } from '../audit';
 import { createMemberRepository } from '../members';
 import { createOrganizationRepository } from '../organizations';
 import { createRoleRepository } from '../roles';
@@ -15,9 +16,7 @@ import { createUserRepository } from '../users';
 import { alreadyMember, invitationPending } from './invitation.errors';
 import { createInvitationRepository, type InvitationRow } from './invitation.repository';
 
-interface Inviter {
-  orgId: string;
-  memberId: string;
+interface Inviter extends AuditActor {
   role: string;
   permissions: ReadonlySet<Permission>;
 }
@@ -65,6 +64,12 @@ export async function createInvitation(
     invitedByMemberId: inviter.memberId,
   });
   if (!row) throw invitationPending();
+  await audit.record(db, inviter, {
+    action: 'invitation.created',
+    entityType: 'invitation',
+    entityId: row.id,
+    metadata: { role: input.role },
+  });
 
   return { invitation: toDto(row, input.role), token, orgName: organization.name };
 }
@@ -78,8 +83,17 @@ export async function listInvitations(
   return { items: rows.map((row) => toDto(row, roleNames.get(row.roleId) ?? 'unknown')) };
 }
 
-export async function revokeInvitation(db: DbExecutor, orgId: string, id: string): Promise<void> {
-  if (!(await createInvitationRepository(db).revoke(orgId, id))) {
+export async function revokeInvitation(
+  db: DbExecutor,
+  actor: AuditActor,
+  id: string,
+): Promise<void> {
+  if (!(await createInvitationRepository(db).revoke(actor.orgId, id))) {
     throw new NotFoundError('Invitation not found');
   }
+  await audit.record(db, actor, {
+    action: 'invitation.revoked',
+    entityType: 'invitation',
+    entityId: id,
+  });
 }

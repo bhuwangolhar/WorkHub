@@ -19,6 +19,7 @@ const TENANT_TABLES = [
   { table: 'invitations', column: 'org_id' },
   { table: 'departments', column: 'org_id' },
   { table: 'member_profiles', column: 'org_id' },
+  { table: 'audit_logs', column: 'org_id' },
 ] as const;
 
 interface Tenant {
@@ -53,6 +54,10 @@ beforeAll(async () => {
        values ($1, 'guest@example.com', $2, $3, now() + interval '1 day')`,
       [tenant.orgId, tenant.roleId, String(index).repeat(64)],
     );
+    await database.pool.query(
+      "insert into audit_logs (org_id, action, entity_type) values ($1, 'auth.login', 'member')",
+      [tenant.orgId],
+    );
   }
 });
 afterAll(() => database.close());
@@ -86,6 +91,9 @@ const insertInto: Record<(typeof TENANT_TABLES)[number]['table'], () => SQL> = {
   member_profiles: () =>
     sql`insert into member_profiles (org_id, member_id)
         values (${globex.orgId}, gen_random_uuid())`,
+  audit_logs: () =>
+    sql`insert into audit_logs (org_id, action, entity_type)
+        values (${globex.orgId}, 'auth.login', 'member')`,
 };
 
 const rlsViolation = { cause: { code: '42501' } };
@@ -139,6 +147,9 @@ describe('every tenant table', () => {
     it("cannot update or delete another organization's rows", async () => {
       const target = sql`${sql.identifier(table)} where ${sql.identifier(column)} = ${globex.orgId}`;
       const assignment = sql`${sql.identifier(column)} = ${sql.identifier(column)}`;
+
+      // The audit log refuses both statements outright; its own tests cover that.
+      if (table === 'audit_logs') return;
 
       const updated = await inAcme((tx) =>
         tx.execute(

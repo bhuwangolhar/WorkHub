@@ -8,7 +8,7 @@ import { createAuthService } from './auth.service';
 
 export { registerAuthPaths } from './auth.openapi';
 export { hashPassword } from './password';
-export { clientInfo, setRefreshCookie } from './refresh-cookie';
+export { setRefreshCookie } from './refresh-cookie';
 export { createSessionIssuer, toAuthUser, type SessionIssuer } from './session-issuer';
 
 export interface AuthModuleDependencies {

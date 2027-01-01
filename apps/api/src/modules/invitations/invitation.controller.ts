@@ -1,8 +1,9 @@
 import type { AcceptInvitationResponse, CreatedInvitation } from '@workhub/shared';
 import type { Request, Response } from 'express';
 import type { EmailSender } from '../../common/email/email-sender';
+import { clientInfo } from '../../common/http/client-info';
 import { findUserId } from '../../common/middleware/require-auth';
-import { clientInfo, setRefreshCookie } from '../auth';
+import { setRefreshCookie } from '../auth';
 import type { TenantHandler } from '../tenancy';
 import type { InvitationAcceptance } from './invitation.acceptance';
 import {
@@ -40,7 +41,7 @@ export function createInvitationHandlers(options: { email: EmailSender; appUrl: 
 
   const revoke: TenantHandler = async ({ context, tx, req }) => {
     const { params } = revokeInvitationInput.data(req);
-    await revokeInvitation(tx, context.orgId, params.invitationId);
+    await revokeInvitation(tx, context, params.invitationId);
     return { status: 204 };
   };
 
@@ -63,7 +64,7 @@ export function createAcceptanceController(
       const userId = findUserId(req);
       let result: AcceptInvitationResponse;
       if (userId) {
-        result = await acceptance.acceptAsUser(body.token, userId);
+        result = await acceptance.acceptAsUser(body.token, userId, clientInfo(req));
       } else {
         const { orgId, issued } = await acceptance.acceptAsNewUser(body, clientInfo(req));
         setRefreshCookie(res, issued.refreshToken, refreshTtlDays);

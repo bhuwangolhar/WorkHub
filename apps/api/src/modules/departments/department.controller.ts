@@ -17,16 +17,16 @@ export const readDepartments: TenantHandler = async ({ context, tx }) => ({
 
 export const addDepartment: TenantHandler = async ({ context, tx, req }) => {
   const { body } = createDepartmentInput.data(req);
-  return { status: 201, body: await createDepartment(tx, context.orgId, body) };
+  return { status: 201, body: await createDepartment(tx, context, body) };
 };
 
 export const changeDepartment: TenantHandler = async ({ context, tx, req }) => {
   const { params, body } = updateDepartmentInput.data(req);
-  return { body: await updateDepartment(tx, context.orgId, params.departmentId, body) };
+  return { body: await updateDepartment(tx, context, params.departmentId, body) };
 };
 
 export const removeDepartment: TenantHandler = async ({ context, tx, req }) => {
   const { params } = deleteDepartmentInput.data(req);
-  await deleteDepartment(tx, context.orgId, params.departmentId);
+  await deleteDepartment(tx, context, params.departmentId);
   return { status: 204 };
 };
