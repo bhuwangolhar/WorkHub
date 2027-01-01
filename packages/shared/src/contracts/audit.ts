@@ -16,6 +16,7 @@ export const AUDIT_ACTIONS = [
   'department.updated',
   'department.deleted',
   'profile.updated',
+  'attendance.corrected',
 ] as const;
 
 export const AUDIT_ENTITY_TYPES = [
@@ -24,6 +25,7 @@ export const AUDIT_ENTITY_TYPES = [
   'invitation',
   'role',
   'department',
+  'attendance',
 ] as const;
 
 export const auditLogQuerySchema = z

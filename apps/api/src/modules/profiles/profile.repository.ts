@@ -19,6 +19,17 @@ export function createProfileRepository(db: DbExecutor) {
       return rows[0];
     },
 
+    async listDirectReportIds(orgId: string, managerMemberId: string): Promise<string[]> {
+      const rows = await db
+        .select({ memberId: memberProfiles.memberId })
+        .from(memberProfiles)
+        .where(
+          sql`${memberProfiles.orgId} = ${orgId}
+              and ${memberProfiles.managerMemberId} = ${managerMemberId}`,
+        );
+      return rows.map((row) => row.memberId);
+    },
+
     async upsert(orgId: string, memberId: string, changes: ProfileChanges): Promise<void> {
       await db
         .insert(memberProfiles)

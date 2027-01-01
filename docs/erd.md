@@ -1,4 +1,4 @@
-# Data model (Steps 9-18)
+# Data model (Steps 9-19)
 
 ```mermaid
 erDiagram
@@ -19,6 +19,7 @@ erDiagram
   org_members |o--o{ member_profiles : "manages"
   organizations ||--o{ audit_logs : "records"
   users |o--o{ audit_logs : "acted in"
+  org_members ||--o{ attendance_records : "works"
 
   users {
     uuid id PK
@@ -98,24 +99,35 @@ erDiagram
     text user_agent
     timestamptz created_at
   }
+  attendance_records {
+    uuid id PK
+    uuid org_id FK
+    uuid member_id FK
+    date work_date "one per member per day, in the organization time zone"
+    timestamptz check_in_at
+    timestamptz check_out_at "null while open, one open per member"
+    text source
+    text note
+  }
 ```
 
 `created_at` and `updated_at` are omitted from the diagram. `app_metadata` is infrastructure and unrelated to the domain.
 
 ## Tenant scoping
 
-| Table            | Scope                                   | Tenant column |
-| ---------------- | --------------------------------------- | ------------- |
-| users            | Global: one account, many organizations | none          |
-| organizations    | Tenant root: each row is a tenant       | `id`          |
-| roles            | Tenant                                  | `org_id`      |
-| role_permissions | Tenant                                  | `org_id`      |
-| org_members      | Tenant                                  | `org_id`      |
-| invitations      | Tenant                                  | `org_id`      |
-| departments      | Tenant                                  | `org_id`      |
-| member_profiles  | Tenant                                  | `org_id`      |
-| audit_logs       | Tenant, append-only                     | `org_id`      |
-| refresh_tokens   | Global: belongs to a user               | none          |
+| Table              | Scope                                   | Tenant column |
+| ------------------ | --------------------------------------- | ------------- |
+| users              | Global: one account, many organizations | none          |
+| organizations      | Tenant root: each row is a tenant       | `id`          |
+| roles              | Tenant                                  | `org_id`      |
+| role_permissions   | Tenant                                  | `org_id`      |
+| org_members        | Tenant                                  | `org_id`      |
+| invitations        | Tenant                                  | `org_id`      |
+| departments        | Tenant                                  | `org_id`      |
+| member_profiles    | Tenant                                  | `org_id`      |
+| audit_logs         | Tenant, append-only                     | `org_id`      |
+| attendance_records | Tenant                                  | `org_id`      |
+| refresh_tokens     | Global: belongs to a user               | none          |
 
 `member_directory` is a `security_invoker` view over members, users, roles, profiles and departments, used by the member list and directory. References between tenant tables are composite `(org_id, id)` foreign keys; deleting the parent clears only the reference column.
 

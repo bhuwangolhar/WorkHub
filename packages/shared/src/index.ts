@@ -1,6 +1,7 @@
 export const PROJECT_SLUG = 'workhub';
 
 export * from './error-codes';
+export * from './contracts/attendance';
 export * from './contracts/audit';
 export * from './contracts/auth';
 export * from './contracts/error';
