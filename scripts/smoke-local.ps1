@@ -325,6 +325,31 @@ Assert-That ($notAllowed.Status -eq 403) 'an employee cannot add holidays'
 $foreignLeave = Invoke-Api "orgs/$acmeId/leave-types" $globexOwner
 Assert-That ($foreignLeave.Status -eq 404) 'another tenant cannot read leave setup'
 
+# --- Leave requests ---
+# Applied, approved and cancelled again, so the script can be run repeatedly.
+$start = Get-Date -Year ($leaveYear + 1) -Month 11 -Day 10
+while ($start.DayOfWeek -eq 'Saturday' -or $start.DayOfWeek -eq 'Sunday') { $start = $start.AddDays(1) }
+$leaveDate = $start.ToString('yyyy-MM-dd')
+$null = Invoke-Api "orgs/$acmeId/leave-balances/allocate" $acmeOwner -Method 'Post' `
+  -Body @{ year = $leaveYear + 1 }
+$casual = (Invoke-Api "orgs/$acmeId/leave-types" $acmeEmployee).Data.items |
+  Where-Object { $_.name -eq 'Casual' }
+$application = @{ leaveTypeId = $casual.id; startDate = $leaveDate; endDate = $leaveDate; reason = 'Smoke test' }
+
+$applied = Invoke-Api "orgs/$acmeId/leave-requests" $acmeEmployee -Method 'Post' -Body $application
+Assert-That ($applied.Status -eq 201) 'an employee can apply for leave'
+$clash = Invoke-Api "orgs/$acmeId/leave-requests" $acmeEmployee -Method 'Post' -Body $application
+Assert-That ($clash.Status -eq 409) 'an overlapping request is refused'
+$requestPath = "orgs/$acmeId/leave-requests/$($applied.Data.id)"
+$selfApproval = Invoke-Api "$requestPath/approve" $acmeEmployee -Method 'Post' -Body @{}
+Assert-That ($selfApproval.Status -eq 403) 'nobody approves their own leave'
+$approved = Invoke-Api "$requestPath/approve" $acmeOwner -Method 'Post' -Body @{}
+Assert-That ($approved.Data.status -eq 'approved') 'the owner can approve it'
+$foreignRequest = Invoke-Api $requestPath $globexOwner
+Assert-That ($foreignRequest.Status -eq 404) 'another tenant cannot see the request'
+$cancelled = Invoke-Api "$requestPath/cancel" $acmeEmployee -Method 'Post' -Body @{}
+Assert-That ($cancelled.Data.status -eq 'cancelled') 'the employee can cancel future leave'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

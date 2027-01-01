@@ -15,6 +15,23 @@ export function createLeaveRepository(db: DbExecutor) {
       return result.rows[0]?.year ?? 0;
     },
 
+    /** The database clock, which all expiry and ordering uses. */
+    async now(): Promise<Date> {
+      const result = await db.execute<{ now: string }>(sql`select now() as now`);
+      return new Date(result.rows[0]?.now ?? Number.NaN);
+    },
+
+    async pendingByType(orgId: string, memberId: string, year: number) {
+      const result = await db.execute<{ leave_type_id: string; days: string }>(sql`
+        select leave_type_id, sum(days) as days from leave_requests
+        where org_id = ${orgId} and member_id = ${memberId} and status = 'pending'
+          and start_date between ${`${String(year)}-01-01`}::date
+          and ${`${String(year)}-12-31`}::date
+        group by leave_type_id
+      `);
+      return new Map(result.rows.map((row) => [row.leave_type_id, Number(row.days)]));
+    },
+
     async listTypes(orgId: string) {
       return db
         .select()

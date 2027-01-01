@@ -3,6 +3,7 @@ import {
   allocateBalancesRequestSchema,
   allocateBalancesResponseSchema,
   createHolidayRequestSchema,
+  createLeaveRequestSchema,
   createLeaveTypeRequestSchema,
   errorResponseSchema,
   holidayListResponseSchema,
@@ -10,8 +11,13 @@ import {
   holidaySchema,
   leaveBalanceListResponseSchema,
   leaveBalanceQuerySchema,
+  leaveDecisionRequestSchema,
+  leaveRequestDetailSchema,
+  leaveRequestListResponseSchema,
+  leaveRequestSchema,
   leaveTypeListResponseSchema,
   leaveTypeSchema,
+  listLeaveRequestsQuerySchema,
   updateLeaveTypeRequestSchema,
 } from '@workhub/shared';
 import { z } from 'zod';
@@ -24,7 +30,8 @@ const failures = {
   401: failure('Missing or invalid access token'),
   403: failure('Missing permission'),
   404: failure('Not found, or you are not a member'),
-  409: failure('The name or date is taken'),
+  409: failure('Taken, overlapping, or no longer pending'),
+  422: failure('Not enough balance, no working days, or an unknown type'),
 };
 
 export function registerLeavePaths(registry: OpenAPIRegistry): void {
@@ -48,6 +55,37 @@ export function registerLeavePaths(registry: OpenAPIRegistry): void {
     [status]: { description: 'Success', ...jsonContent(schema) },
   });
 
+  const requestParams = { params: orgParams.extend({ requestId: z.uuid() }) };
+  add(
+    'post',
+    'leave-requests',
+    'Apply for leave (leave:apply)',
+    { body: jsonContent(createLeaveRequestSchema) },
+    ok(leaveRequestSchema, 201),
+  );
+  add(
+    'get',
+    'leave-requests',
+    'Requests by scope: mine, team or all',
+    { query: listLeaveRequestsQuerySchema },
+    ok(leaveRequestListResponseSchema),
+  );
+  add(
+    'get',
+    'leave-requests/{requestId}',
+    'One request with its status history',
+    requestParams,
+    ok(leaveRequestDetailSchema),
+  );
+  for (const action of ['approve', 'reject', 'cancel']) {
+    add(
+      'post',
+      `leave-requests/{requestId}/${action}`,
+      `${action[0]?.toUpperCase() ?? ''}${action.slice(1)} a request`,
+      { ...requestParams, body: jsonContent(leaveDecisionRequestSchema) },
+      ok(leaveRequestSchema),
+    );
+  }
   add('get', 'leave-types', 'Leave types', {}, ok(leaveTypeListResponseSchema));
   add(
     'post',

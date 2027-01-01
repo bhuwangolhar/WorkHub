@@ -1,4 +1,4 @@
-# Data model (Steps 9-21)
+# Data model (Steps 9-22)
 
 ```mermaid
 erDiagram
@@ -24,6 +24,10 @@ erDiagram
   organizations ||--o{ holidays : "observes"
   org_members ||--o{ leave_balances : "holds"
   leave_types ||--o{ leave_balances : "measured by"
+  org_members ||--o{ leave_requests : "makes"
+  org_members |o--o{ leave_requests : "decides"
+  leave_types ||--o{ leave_requests : "of type"
+  leave_requests ||--o{ leave_request_events : "has history"
 
   users {
     uuid id PK
@@ -134,6 +138,29 @@ erDiagram
     uuid org_id FK
     date holiday_date "unique per org"
     text name
+  }
+  leave_requests {
+    uuid id PK
+    uuid org_id FK
+    uuid member_id FK
+    uuid leave_type_id FK
+    date start_date "no overlap among pending and approved"
+    date end_date
+    numeric days "working days"
+    text reason
+    text status
+    uuid decided_by_member_id FK
+    timestamptz decided_at
+    text decision_note
+  }
+  leave_request_events {
+    bigint id PK
+    uuid org_id FK
+    uuid request_id FK
+    text status
+    uuid actor_member_id "no FK: history survives removal"
+    uuid actor_user_id FK
+    text note
   }
 ```
 
