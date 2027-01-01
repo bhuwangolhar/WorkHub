@@ -17,6 +17,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   'department.updated': 'Changed a department',
   'department.deleted': 'Deleted a department',
   'profile.updated': 'Changed a profile',
+  'attendance.corrected': 'Corrected attendance',
 };
 
 export const ENTITY_LABELS: Record<AuditEntityType, string> = {
@@ -25,6 +26,7 @@ export const ENTITY_LABELS: Record<AuditEntityType, string> = {
   invitation: 'Invitation',
   role: 'Role',
   department: 'Department',
+  attendance: 'Attendance',
 };
 
 /** An action this build doesn't know yet is shown as the server sent it. */
