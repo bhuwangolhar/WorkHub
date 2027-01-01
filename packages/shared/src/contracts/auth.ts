@@ -1,18 +1,18 @@
 import { z } from 'zod';
 
-const email = z.string().trim().pipe(z.email().max(254));
+const email = z.string().trim().pipe(z.email('Enter a valid email address').max(254));
 
 export const registerOrgRequestSchema = z
   .object({
-    organizationName: z.string().trim().min(2).max(80),
-    fullName: z.string().trim().min(1).max(100),
+    organizationName: z.string().trim().min(2, 'Use at least 2 characters').max(80),
+    fullName: z.string().trim().min(1, 'Enter your name').max(100),
     email,
-    password: z.string().min(10).max(128),
+    password: z.string().min(10, 'Use at least 10 characters').max(128),
   })
   .meta({ id: 'RegisterOrgRequest' });
 
 export const loginRequestSchema = z
-  .object({ email, password: z.string().min(1).max(128) })
+  .object({ email, password: z.string().min(1, 'Enter your password').max(128) })
   .meta({ id: 'LoginRequest' });
 
 export const authUserSchema = z
