@@ -21,6 +21,7 @@ export const listMembersQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   role: systemRoleSchema.optional(),
   status: memberStatusSchema.optional(),
+  department: z.uuid().optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   sort: z.enum(MEMBER_SORTS).default('name'),
