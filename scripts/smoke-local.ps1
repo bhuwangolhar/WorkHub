@@ -241,6 +241,28 @@ Assert-That ($foreignProfile.Status -eq 404) 'another tenant cannot read the pro
 $deleted = Invoke-Api "orgs/$acmeId/departments/$($department.Data.id)" $acmeOwner -Method 'Delete'
 Assert-That ($deleted.Status -eq 204) 'the department can be deleted'
 
+# --- Roles and permissions ---
+$roles = (Invoke-Api "orgs/$acmeId/roles" $acmeOwner).Data.items
+$ownerRole = $roles | Where-Object { $_.name -eq 'owner' }
+$employeeRole = $roles | Where-Object { $_.name -eq 'employee' }
+Assert-That ($roles.Count -eq 4) 'the owner can read the four roles'
+
+$refused = Invoke-Api "orgs/$acmeId/roles" $acmeEmployee
+Assert-That ($refused.Status -eq 403) 'an employee cannot read roles'
+$locked = Invoke-Api "orgs/$acmeId/roles/$($ownerRole.id)/permissions" $acmeOwner -Method 'Put' `
+  -Body @{ permissions = @() }
+Assert-That ($locked.Status -eq 403) 'the owner role cannot be changed'
+
+$employeePath = "orgs/$acmeId/roles/$($employeeRole.id)/permissions"
+$original = @($employeeRole.permissions)
+$granted = Invoke-Api $employeePath $acmeOwner -Method 'Put' `
+  -Body @{ permissions = $original + 'members:read' }
+Assert-That ($granted.Status -eq 200) 'the owner can change a role'
+$allowed = Invoke-Api "orgs/$acmeId/members" $acmeEmployee
+Assert-That ($allowed.Status -eq 200) 'the new permission applies on the next request'
+$restored = Invoke-Api $employeePath $acmeOwner -Method 'Put' -Body @{ permissions = $original }
+Assert-That ($restored.Status -eq 200) 'the role is put back'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

@@ -8,6 +8,7 @@ import { ProfilePage } from '@/features/directory/pages/ProfilePage';
 import { StatusPage } from '@/features/health/pages/StatusPage';
 import { AcceptInvitationPage } from '@/features/invitations/pages/AcceptInvitationPage';
 import { MembersPage } from '@/features/members/pages/MembersPage';
+import { RolesPage } from '@/features/roles/pages/RolesPage';
 import { SettingsPage } from '@/features/organizations/pages/SettingsPage';
 import { AppShell } from './layouts/AppShell';
 import { OrgRedirect } from './layouts/OrgRedirect';
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
           { path: 'directory', element: <DirectoryPage /> },
           { path: 'directory/:memberId', element: <ProfilePage /> },
           { path: 'departments', element: <DepartmentsPage /> },
+          { path: 'roles', element: <RolesPage /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
       },

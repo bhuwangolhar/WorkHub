@@ -1,7 +1,8 @@
-import type {
-  AcceptInvitationRequest,
-  AcceptInvitationResponse,
-  InvitationPreview,
+import {
+  isWithin,
+  type AcceptInvitationRequest,
+  type AcceptInvitationResponse,
+  type InvitationPreview,
 } from '@workhub/shared';
 import { randomUUID } from 'node:crypto';
 import { hashOpaqueToken } from '../../common/auth/opaque-token';
@@ -36,8 +37,11 @@ async function inviterStillAllowed(tx: Transaction, row: InvitationRow, invitedR
   if (!row.invitedByMemberId) return false;
   const inviter = await createMemberRepository(tx).findById(row.orgId, row.invitedByMemberId);
   if (inviter?.status !== 'active') return false;
-  const role = await createRoleRepository(tx).findWithPermissions(row.orgId, inviter.roleId);
+  const roles = createRoleRepository(tx);
+  const role = await roles.findWithPermissions(row.orgId, inviter.roleId);
   if (!role?.permissions.has('members:invite')) return false;
+  const offered = await roles.findWithPermissions(row.orgId, row.roleId);
+  if (!offered || !isWithin(offered.permissions, role.permissions)) return false;
   return invitedRole !== 'owner' || role.name === 'owner';
 }
 
