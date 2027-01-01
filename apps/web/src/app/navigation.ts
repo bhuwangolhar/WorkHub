@@ -4,6 +4,7 @@ import {
   Building2,
   LayoutDashboard,
   Clock,
+  CalendarDays,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -23,6 +24,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '', icon: LayoutDashboard },
   { label: 'Attendance', to: 'attendance', icon: Clock, permission: 'attendance:read_own' },
+  { label: 'Leave', to: 'leave', icon: CalendarDays, permission: 'leave:apply' },
   { label: 'Members', to: 'members', icon: Users, permission: 'members:read' },
   { label: 'Directory', to: 'directory', icon: BookUser },
   { label: 'Departments', to: 'departments', icon: Building2, permission: 'departments:manage' },

@@ -9,6 +9,7 @@ import { DirectoryPage } from '@/features/directory/pages/DirectoryPage';
 import { ProfilePage } from '@/features/directory/pages/ProfilePage';
 import { StatusPage } from '@/features/health/pages/StatusPage';
 import { AcceptInvitationPage } from '@/features/invitations/pages/AcceptInvitationPage';
+import { LeavePage } from '@/features/leave/pages/LeavePage';
 import { MembersPage } from '@/features/members/pages/MembersPage';
 import { RolesPage } from '@/features/roles/pages/RolesPage';
 import { SettingsPage } from '@/features/organizations/pages/SettingsPage';
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'attendance', element: <AttendancePage /> },
+          { path: 'leave', element: <LeavePage /> },
           { path: 'members', element: <MembersPage /> },
           { path: 'directory', element: <DirectoryPage /> },
           { path: 'directory/:memberId', element: <ProfilePage /> },
