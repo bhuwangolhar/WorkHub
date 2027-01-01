@@ -28,7 +28,7 @@ export const failure = (status: number, code: string, message: string) =>
   json(status, { error: { code, message } });
 
 /** Replaces fetch. Keys look like "GET /api/v1/me/orgs"; anything else answers 404. */
-export function fakeApi(handlers: Record<string, () => Response>) {
+export function fakeApi(handlers: Record<string, () => Response | Promise<Response>>) {
   const calls: { key: string; body: unknown }[] = [];
   vi.stubGlobal(
     'fetch',

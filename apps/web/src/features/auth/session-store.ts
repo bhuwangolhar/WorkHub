@@ -101,6 +101,9 @@ export function createSessionStore(api: ApiClient, sleep = sleepFor) {
       return () => listeners.delete(listener);
     },
 
+    /** Takes over a session the server issued elsewhere, as when accepting an invitation. */
+    adopt: start,
+
     /** Turns the refresh cookie, if any, into a session. Safe to call more than once. */
     restore(): Promise<void> {
       restoring ??= restoreOnce().finally(() => {
