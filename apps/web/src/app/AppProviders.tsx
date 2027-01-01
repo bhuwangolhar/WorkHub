@@ -1,14 +1,36 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { useEffect, type ReactNode } from 'react';
 import { Toaster } from '@/components/ui/toast';
-import { createQueryClient } from './query-client';
+import { SessionContext } from '@/features/auth/session';
+import type { SessionStore } from '@/features/auth/session-store';
 
-export function AppProviders({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(createQueryClient);
+interface AppProvidersProps {
+  sessionStore: SessionStore;
+  queryClient: QueryClient;
+  children: ReactNode;
+}
+
+export function AppProviders({ sessionStore, queryClient, children }: AppProvidersProps) {
+  // Cached data belongs to one user: drop it when someone signs out or another person signs in.
+  useEffect(() => {
+    let userId: string | undefined;
+    const check = () => {
+      const state = sessionStore.getState();
+      if (state.status === 'loading' || state.status === 'error') return;
+      const next = state.status === 'authenticated' ? state.user.id : undefined;
+      if (userId !== undefined && userId !== next) queryClient.clear();
+      userId = next;
+    };
+    check();
+    return sessionStore.subscribe(check);
+  }, [sessionStore, queryClient]);
+
   return (
-    <QueryClientProvider client={queryClient}>
-      {children}
-      <Toaster />
-    </QueryClientProvider>
+    <SessionContext value={sessionStore}>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        <Toaster />
+      </QueryClientProvider>
+    </SessionContext>
   );
 }

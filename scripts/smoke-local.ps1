@@ -84,6 +84,9 @@ Assert-That ($LASTEXITCODE -eq 0) 'seed runs inside the api container'
 $seed = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc 'select value from app_metadata where key = ''seed.version''' | Out-String).Trim()
 Assert-That ($seed -eq '1') "seed row exists ($seed)"
 
+$register = Invoke-WebRequest -UseBasicParsing -Uri "$WebUrl/register"
+Assert-That ($register.Content -match 'WorkHub') 'the registration page is served'
+
 $asset = [regex]::Match($page.Content, '/assets/[^"]+\.js').Value
 Assert-That ($asset.Length -gt 0) 'index.html references a built JS bundle'
 $js = Invoke-WebRequest -UseBasicParsing -Uri "$WebUrl$asset"

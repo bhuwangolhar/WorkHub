@@ -1,12 +1,16 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
+import type { SessionState, SessionStore } from './session-store';
 
-export interface Session {
-  isAuthenticated: boolean;
+export const SessionContext = createContext<SessionStore | null>(null);
+
+export function useSessionStore(): SessionStore {
+  const store = useContext(SessionContext);
+  if (!store) throw new Error('SessionContext is missing');
+  return store;
 }
 
-/** Always signed out until Step 13 provides a real session. UX only: the API enforces access. */
-export const SessionContext = createContext<Session>({ isAuthenticated: false });
-
-export function useSession(): Session {
-  return useContext(SessionContext);
+/** For screens only. The API enforces access on every request. */
+export function useSession(): SessionState {
+  const store = useSessionStore();
+  return useSyncExternalStore(store.subscribe, store.getState);
 }

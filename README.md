@@ -62,3 +62,7 @@ Passwords are hashed with argon2id. A 15-minute access token travels in the `Aut
 ## Tenants and roles
 
 Everything that belongs to one organization lives under `/api/v1/orgs/:orgId`. The API checks the caller's membership and permissions in the database on every request. Someone who is not a member gets 404, and a member without the permission gets 403. PostgreSQL Row-Level Security enforces the same boundary underneath: see [ADR-001](docs/decisions/ADR-001-tenant-isolation.md).
+
+## Web sign-in
+
+The access token is kept in memory only. On load, the app trades the refresh cookie for a new one; on a 401 it refreshes once and retries. Navigation hides what your role can't use, and the API enforces it regardless.
