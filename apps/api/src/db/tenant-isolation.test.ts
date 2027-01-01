@@ -21,6 +21,9 @@ const TENANT_TABLES = [
   { table: 'member_profiles', column: 'org_id' },
   { table: 'audit_logs', column: 'org_id' },
   { table: 'attendance_records', column: 'org_id' },
+  { table: 'leave_types', column: 'org_id' },
+  { table: 'leave_balances', column: 'org_id' },
+  { table: 'holidays', column: 'org_id' },
 ] as const;
 
 interface Tenant {
@@ -104,6 +107,15 @@ const insertInto: Record<(typeof TENANT_TABLES)[number]['table'], () => SQL> = {
   attendance_records: () =>
     sql`insert into attendance_records (org_id, member_id, work_date, check_in_at)
         values (${globex.orgId}, gen_random_uuid(), '2026-01-01', now())`,
+  leave_types: () =>
+    sql`insert into leave_types (org_id, name, annual_quota_days, is_paid)
+        values (${globex.orgId}, 'Intruder', 1, true)`,
+  leave_balances: () =>
+    sql`insert into leave_balances (org_id, member_id, leave_type_id, year, allocated_days)
+        values (${globex.orgId}, gen_random_uuid(), gen_random_uuid(), 2026, 1)`,
+  holidays: () =>
+    sql`insert into holidays (org_id, holiday_date, name)
+        values (${globex.orgId}, '2030-01-01', 'Intruder')`,
 };
 
 const rlsViolation = { cause: { code: '42501' } };

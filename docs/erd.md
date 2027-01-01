@@ -1,4 +1,4 @@
-# Data model (Steps 9-19)
+# Data model (Steps 9-21)
 
 ```mermaid
 erDiagram
@@ -20,6 +20,10 @@ erDiagram
   organizations ||--o{ audit_logs : "records"
   users |o--o{ audit_logs : "acted in"
   org_members ||--o{ attendance_records : "works"
+  organizations ||--o{ leave_types : "offers"
+  organizations ||--o{ holidays : "observes"
+  org_members ||--o{ leave_balances : "holds"
+  leave_types ||--o{ leave_balances : "measured by"
 
   users {
     uuid id PK
@@ -108,6 +112,28 @@ erDiagram
     timestamptz check_out_at "null while open, one open per member"
     text source
     text note
+  }
+  leave_types {
+    uuid id PK
+    uuid org_id FK
+    citext name "unique per org"
+    numeric annual_quota_days
+    boolean is_paid
+  }
+  leave_balances {
+    uuid id PK
+    uuid org_id FK
+    uuid member_id FK
+    uuid leave_type_id FK
+    int year
+    numeric allocated_days
+    numeric used_days
+  }
+  holidays {
+    uuid id PK
+    uuid org_id FK
+    date holiday_date "unique per org"
+    text name
   }
 ```
 

@@ -2,6 +2,7 @@ import { SYSTEM_ROLES } from '@workhub/shared';
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from '../../modules/auth';
 import { createDepartmentRepository } from '../../modules/departments';
+import { createLeaveRepository } from '../../modules/leave';
 import { createMemberRepository } from '../../modules/members';
 import { createOrganizationRepository } from '../../modules/organizations';
 import { createProfileRepository } from '../../modules/profiles';
@@ -68,6 +69,33 @@ async function seedPeople(tx: DbExecutor, orgId: string) {
   }
 }
 
+const DEMO_LEAVE_TYPES = [
+  { name: 'Casual', annualQuotaDays: 12, isPaid: true },
+  { name: 'Sick', annualQuotaDays: 10, isPaid: true },
+  { name: 'Unpaid', annualQuotaDays: 30, isPaid: false },
+];
+const DEMO_HOLIDAYS = [
+  ['01-26', 'Republic Day'],
+  ['08-15', 'Independence Day'],
+  ['10-02', 'Gandhi Jayanti'],
+] as const;
+
+/** Types, holidays and balances for this year and next. */
+async function seedLeave(tx: DbExecutor, orgId: string) {
+  const leave = createLeaveRepository(tx);
+  const organization = await createOrganizationRepository(tx).findById(orgId);
+  const year = await leave.currentYear(organization?.timezone ?? 'UTC');
+  for (const type of DEMO_LEAVE_TYPES) await leave.createType({ orgId, ...type });
+
+  const memberIds = await createMemberRepository(tx).listActiveIds(orgId);
+  for (const each of [year, year + 1]) {
+    for (const [monthDay, name] of DEMO_HOLIDAYS) {
+      await leave.addHoliday({ orgId, holidayDate: `${String(each)}-${monthDay}`, name });
+    }
+    await leave.allocate(orgId, memberIds, each);
+  }
+}
+
 /**
  * Idempotent: safe to run any number of times. It obeys Row-Level Security like the app does, so
  * each organization is written inside its own tenant transaction.
@@ -113,6 +141,7 @@ export async function seedDatabase(db: Database): Promise<void> {
         await createMemberRepository(tx).add({ orgId, userId, roleId: roleIds[role] });
       }
       await seedPeople(tx, orgId);
+      await seedLeave(tx, orgId);
     });
   }
 
