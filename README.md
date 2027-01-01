@@ -44,6 +44,10 @@ Open <http://localhost:5173>. The dev server proxies `/api` to port 3000. Set `A
 
 Compose runs [Mailpit](http://localhost:8025), which catches invitation emails. Without `SMTP_URL`, as in production, no email is sent and the invite link is returned to the inviter to copy.
 
+## Roles and permissions
+
+Each organization has four roles. Owners and admins can edit what the others may do, within fixed limits: the owner role never changes, nobody edits their own role, and nobody can manage a role or a member that can do more than they can. Deleting the organization and billing stay with the owner.
+
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.

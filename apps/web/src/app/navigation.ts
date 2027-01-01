@@ -4,6 +4,7 @@ import {
   Building2,
   LayoutDashboard,
   Settings,
+  ShieldCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -22,5 +23,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Members', to: 'members', icon: Users, permission: 'members:read' },
   { label: 'Directory', to: 'directory', icon: BookUser },
   { label: 'Departments', to: 'departments', icon: Building2, permission: 'departments:manage' },
+  { label: 'Roles', to: 'roles', icon: ShieldCheck, permission: 'roles:manage' },
   { label: 'Settings', to: 'settings', icon: Settings, permission: 'org:update' },
 ];
