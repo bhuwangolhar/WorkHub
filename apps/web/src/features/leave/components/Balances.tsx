@@ -29,6 +29,7 @@ export function Balances({ orgId, year }: { orgId: string; year: number }) {
               <TableHead>Type</TableHead>
               <TableHead>Allocated</TableHead>
               <TableHead>Used</TableHead>
+              <TableHead>Pending</TableHead>
               <TableHead>Remaining</TableHead>
             </TableRow>
           </TableHeader>
@@ -38,6 +39,7 @@ export function Balances({ orgId, year }: { orgId: string; year: number }) {
                 <TableCell>{item.leaveTypeName}</TableCell>
                 <TableCell>{item.allocatedDays}</TableCell>
                 <TableCell>{item.usedDays}</TableCell>
+                <TableCell>{item.pendingDays}</TableCell>
                 <TableCell>{item.remainingDays}</TableCell>
               </TableRow>
             ))}
