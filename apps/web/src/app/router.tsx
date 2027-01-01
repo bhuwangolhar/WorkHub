@@ -2,6 +2,9 @@ import type { RouteObject } from 'react-router';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
+import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage';
+import { DirectoryPage } from '@/features/directory/pages/DirectoryPage';
+import { ProfilePage } from '@/features/directory/pages/ProfilePage';
 import { StatusPage } from '@/features/health/pages/StatusPage';
 import { AcceptInvitationPage } from '@/features/invitations/pages/AcceptInvitationPage';
 import { MembersPage } from '@/features/members/pages/MembersPage';
@@ -44,6 +47,9 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'members', element: <MembersPage /> },
+          { path: 'directory', element: <DirectoryPage /> },
+          { path: 'directory/:memberId', element: <ProfilePage /> },
+          { path: 'departments', element: <DepartmentsPage /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
       },
